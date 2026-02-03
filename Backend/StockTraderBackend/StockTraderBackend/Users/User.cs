@@ -9,8 +9,17 @@ public class User
     public string password { get; set; }
     
     public string email { get; set; }
+    
+    public Portfolio.Portfolio portfolio { get; set; }
 
-    public DateTime dob { get; set; }
+    public User(string username, string password, string email)
+    {
+        this.userId = Guid.NewGuid();
+        this.username = username;
+        this.password = password;
+        this.email = email;
+        this.portfolio = new Portfolio.Portfolio();
+    }
     
     
 }

@@ -21,17 +21,10 @@ public class UserController : ControllerBase
         return _userRepository.getUsers();
     }
     
-    // POST /users
-    [HttpPost(Name = "AddUser")]
-    public ActionResult<User> RegisterUser([FromBody] RegisterUserRequest request)
+    [HttpPost(Name = "CreateUser")]
+    public ActionResult<User> CreateUser([FromBody] RegisterUserRequest request)
     {
-        var user = new User
-        {
-            userId = Guid.NewGuid(),
-            username = request.username,
-            email = request.email,
-            password = request.password,
-        };
+        var user = new User(request.username, request.password, request.email);
 
         _userRepository.addUser(user);
 

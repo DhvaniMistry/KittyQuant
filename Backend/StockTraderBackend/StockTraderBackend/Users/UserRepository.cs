@@ -15,6 +15,16 @@ public class UserRepository
         return users.Find(user => user.userId == userId);
     }
 
+    public User? getUserByEmail(string email)
+    {
+        return users.Find(user => user.email == email);
+    }
+
+    public User? getUserByUsername(string username)
+    {
+        return users.Find(user => user.username == username);
+    }
+
     public List<User> getUsers()
     {
         return users;
