@@ -9,8 +9,8 @@ public class User
     public string password { get; set; }
     
     public string email { get; set; }
-    
-    public Portfolio.Portfolio portfolio { get; set; }
+
+    public Portfolio.Portfolio portfolio { get; set; } = null!;
 
     public User(string username, string password, string email)
     {
