@@ -10,7 +10,7 @@ export default function Signup() {
   function onSubmit(e) {
     e.preventDefault();
 
-    if (!email || !password) return alert("Please enter email + password");
+    if (!email || !password) return alert("Please enter email and password");
     if (password !== confirm) return alert("Passwords do not match");
 
     // Mock signup: store credentials locally (for demo only)
@@ -22,8 +22,9 @@ export default function Signup() {
   }
 
   return (
-    <div style={{ maxWidth: 420, margin: "40px auto", padding: 16 }}>
-      <h2>KittyCatQuant — Sign up</h2>
+    <div className="authWrap">
+      <div className="card authCard">
+      <h2>Sign Up</h2>
       <form onSubmit={onSubmit} style={{ display: "grid", gap: 12 }}>
         <input
           placeholder="Email"
@@ -42,12 +43,13 @@ export default function Signup() {
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
         />
-        <button type="submit">Create account</button>
+        <button className="btn btnPrimary" type="submit">Create Account</button>
       </form>
 
-      <p style={{ marginTop: 12 }}>
+      {/* <p style={{ marginTop: 12 }}>
         Have an account? <Link to="/login">Login</Link>
-      </p>
+      </p> */}
+    </div>
     </div>
   );
 }

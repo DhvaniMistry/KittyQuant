@@ -8,7 +8,7 @@ export default function Login() {
 
   function onSubmit(e) {
     e.preventDefault();
-    if (!email || !password) return alert("Enter email + password");
+    if (!email || !password) return alert("Please enter email and password.");
 
     localStorage.setItem("kcq_logged_in", "true");
     localStorage.setItem("kcq_email", email);

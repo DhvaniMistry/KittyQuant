@@ -64,7 +64,7 @@ function NavBar() {
             )}
             <div className="brand">
               <span>KittyCatQuant</span>
-              <span className="badge">Stock Sim</span>
+              {/* <span className="badge">Stock Sim</span> */}
             </div>
           </div>
 
@@ -84,7 +84,7 @@ function NavBar() {
                     <p>Signed in as</p>
                     <strong>{email}</strong>
                     <div style={{ marginTop: 12 }}>
-                      <button className="btn btnPrimary" onClick={logout}>
+                      <button className="btn btnPrimary" type="submit" onClick={logout}>
                         Logout
                       </button>
                     </div>
