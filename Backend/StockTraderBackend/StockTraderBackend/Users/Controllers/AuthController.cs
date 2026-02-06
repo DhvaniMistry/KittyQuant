@@ -14,10 +14,10 @@ public class AuthController : ControllerBase
     }
     
     // POST /users
-    [HttpPost(Name = "RegisterUser")]
+    [HttpPost("register", Name = "RegisterUser")]
     public ActionResult<User> RegisterUser([FromBody] RegisterUserRequest request)
     {
-        var user = new User(request.username, request.email,  request.password);
+        var user = new User(request.username, request.password, request.email);
 
         _userRepository.addUser(user);
 
@@ -25,13 +25,13 @@ public class AuthController : ControllerBase
         return Created("", user);
     }
 
-    [HttpPost(Name = "Login")]
+    [HttpPost("login", Name = "Login")]
     public ActionResult<User> Login([FromBody] LoginRequest request)
     {
         User? u;
         if (request.email != null)
         {
-            u = _userRepository.getUserByUsername(request.email);
+            u = _userRepository.getUserByEmail(request.email);
         }
         else if (request.username != null)
         {

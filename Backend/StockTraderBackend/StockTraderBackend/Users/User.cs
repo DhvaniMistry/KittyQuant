@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace StockTraderBackend.Users;
 
 public class User
@@ -10,6 +12,7 @@ public class User
     
     public string email { get; set; }
 
+    [JsonIgnore]
     public Portfolio.Portfolio portfolio { get; set; } = null!;
 
     public User(string username, string password, string email)

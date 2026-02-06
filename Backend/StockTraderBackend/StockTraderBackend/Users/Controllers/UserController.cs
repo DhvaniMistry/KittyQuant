@@ -32,7 +32,7 @@ public class UserController : ControllerBase
         return Created("", user);
     }
 
-    [HttpPut(Name = "UpdateUser/{userId}")]
+    [HttpPut("{userId}", Name = "UpdateUser")]
     public ActionResult<User> UpdateUser([FromRoute] Guid userId, [FromBody] User user)
     {
         User? old = _userRepository.getUserById(userId);

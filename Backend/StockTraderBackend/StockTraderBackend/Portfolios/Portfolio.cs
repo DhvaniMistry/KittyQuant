@@ -8,7 +8,7 @@ public class Portfolio
     public Guid portfolioId { get; set; }
     public Guid userId { get; set; }
     public User user { get; set; } = null!;
-    public ICollection<Purchase.Purchase> Purchases { get; set; } = new List<Purchase.Purchase>();
+    public ICollection<Purchase.Asset> Purchases { get; set; } = new List<Purchase.Asset>();
 
     public Portfolio(User user)
     {

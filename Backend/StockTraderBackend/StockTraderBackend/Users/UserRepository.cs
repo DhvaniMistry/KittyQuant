@@ -32,7 +32,11 @@ public class UserRepository
 
     public void updateUser(User user)
     {
-        users[users.IndexOf(user)] = user;
+        var index = users.FindIndex(u => u.userId == user.userId);
+        if (index >= 0)
+        {
+            users[index] = user;
+        }
     }
 
     public void deleteByUserId(Guid userId)
