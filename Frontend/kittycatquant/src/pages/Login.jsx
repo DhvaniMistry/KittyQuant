@@ -12,12 +12,7 @@ export default function Login() {
 
   async function onSubmit(e) {
     e.preventDefault();
-<<<<<<< HEAD
-    if (!email || !password) return alert("Please enter email and password.");
-=======
     if (!identifier || !password) return alert("Enter username/email + password");
->>>>>>> main
-
     try {
       setLoading(true);
 
