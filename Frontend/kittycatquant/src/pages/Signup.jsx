@@ -42,8 +42,10 @@ export default function Signup() {
   }
 
   return (
-    <div style={{ maxWidth: 420, margin: "40px auto", padding: 16 }}>
-      <h2>KittyCatQuant — Sign up</h2>
+    <div className="authWrap">
+      <div className="card authCard">
+    {/* <div style={{ maxWidth: 420, margin: "40px auto", padding: 16 }}> */}
+      <h2>KittyCatQuant — Sign Up</h2>
 
       <form onSubmit={onSubmit} style={{ display: "grid", gap: 12 }}>
         <input
@@ -73,14 +75,17 @@ export default function Signup() {
           autoComplete="new-password"
         />
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Creating..." : "Create account"}
-        </button>
-      </form>
 
-      <p style={{ marginTop: 12 }}>
-        Have an account? <Link to="/login">Login</Link>
-      </p>
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="btn btnPrimary" type="submit" disabled={loading}>
+          {loading ? "Creating..." : "Create Account"}
+        </button>
+          <span className="sub" style={{ margin: 0 }}>
+            Have an account? <Link to="/login">Login</Link>
+          </span>
+        </div>
+      </form>
+    </div>
     </div>
   );
 }
