@@ -1,0 +1,241 @@
+/* src/styles/dashboard.css */
+
+/* ---------- Base safety ---------- */
+* { box-sizing: border-box; }
+
+/* ---------- Layout ---------- */
+.dashShell{
+  width: 100%;
+  max-width: none;
+  margin: 0;
+
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  min-height: calc(100vh - 66px);
+}
+
+/* Sidebar */
+.sidebar{
+  position: relative;              /* prevents overlay */
+  z-index: 1;
+
+  display: flex;                   /* makes bottom section stick to bottom */
+  flex-direction: column;
+  min-height: calc(100vh - 66px);
+
+  background: rgba(255,255,255,.03);
+  border-right: 1px solid rgba(255,255,255,.08);
+}
+
+/* Main */
+.main{
+  position: relative;
+  z-index: 0;
+
+  min-width: 0;                    /* CRITICAL: prevents overflow into sidebar */
+  padding: 22px 28px 60px;
+}
+
+/* ---------- Sidebar sections ---------- */
+.sidebarTop{
+  background: rgba(110,168,254,.20);
+  height: 86px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+.sidebarTop .logo{
+  font-weight: 900;
+  letter-spacing: .2px;
+}
+
+.sideSearch{
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+.sideSearch input{
+  width: 100%;
+  padding: 12px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.10);
+  background: rgba(0,0,0,.16);
+  color: rgba(231,238,252,1);
+  outline: none;
+}
+
+.sideSearch input:focus{
+  border-color: rgba(110,168,254,.55);
+  box-shadow: 0 0 0 4px rgba(110,168,254,.12);
+}
+
+/* Use flex (not grid) to avoid weird stretching */
+.sideNav{
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sideItem{
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: rgba(231,238,252,.75);
+  cursor: pointer;
+  user-select: none;
+}
+
+.sideItem:hover{
+  background: rgba(255,255,255,.04);
+  color: rgba(231,238,252,.95);
+}
+
+.sideItem.active{
+  background: rgba(255,255,255,.06);
+  color: rgba(231,238,252,1);
+}
+
+.sideBottom{
+  margin-top: auto; /* pushes it to bottom */
+  padding: 14px 10px;
+  border-top: 1px solid rgba(255,255,255,.08);
+  background: rgba(0,0,0,.10);
+}
+
+/* ---------- Header / KPIs ---------- */
+.topNote{
+  color: rgba(231,238,252,.70);
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.kpiRow{
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.kpiCard{
+  padding: 14px 16px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  background: rgba(255,255,255,.03);
+}
+
+.kpiLabel{
+  color: rgba(231,238,252,.65);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.kpiValue{
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: .2px;
+  line-height: 1.05;
+}
+
+.kpiSub{
+  margin-top: 6px;
+  color: rgba(231,238,252,.60);
+  font-size: 13px;
+}
+
+.pos{ color: rgba(53,208,127,.95); }
+.neg{ color: rgba(255,107,107,.95); }
+
+/* ---------- Chart ---------- */
+.chartCard{
+  width: 100%;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  background: rgba(255,255,255,.03);
+  padding: 12px 14px 8px;
+}
+
+.chartArea{
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+.chartLine{
+  fill: none;
+  stroke: rgba(53,208,127,.95);
+  stroke-width: 3;
+}
+
+.chartGrid{
+  stroke: rgba(255,255,255,.08);
+  stroke-width: 1;
+}
+
+/* ---------- Tabs + Table ---------- */
+.tabs{
+  display: flex;
+  gap: 12px;
+  margin: 14px 0 8px;
+}
+
+.tab{
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.03);
+  cursor: pointer;
+  color: rgba(231,238,252,.8);
+  user-select: none;
+}
+
+.tab.active{
+  background: rgba(53,208,127,.20);
+  border-color: rgba(53,208,127,.35);
+  color: rgba(231,238,252,1);
+}
+
+.tableWrap{
+  width: 100%;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  background: rgba(255,255,255,.03);
+  overflow: hidden;
+}
+
+.table2{
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table2 th,
+.table2 td{
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.table2 th{
+  color: rgba(231,238,252,.60);
+  font-weight: 600;
+}
+
+/* If the table is wider than the screen, allow horizontal scroll (better UX) */
+.tableWrap{
+  overflow-x: auto;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 980px){
+  .dashShell{
+    grid-template-columns: 1fr;
+  }
+  .sidebar{
+    display: none;
+  }
+  .kpiRow{
+    grid-template-columns: 1fr;
+  }
+}
