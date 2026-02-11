@@ -1,9 +1,11 @@
+using StockTraderBackend.Stocks;
+
 namespace StockTraderBackend.Purchase;
 
-public class Purchase
+public class Asset
 {
 
-    public Purchase(Guid portfolioId, string ticker, double shares, double purchasePrice, DateTime purchaseDate)
+    public Asset(Guid portfolioId, string ticker, double shares, double purchasePrice, DateTime purchaseDate)
     {
         this.portfolioId = portfolioId;
         this.ticker = ticker;
@@ -13,9 +15,11 @@ public class Purchase
     }
 
     public Guid portfolioId { get; set; }
+    public Portfolio.Portfolio Portfolio { get; set; } = null!;
 
     public Guid purchaseId { get; set; } = Guid.NewGuid();
     public string ticker { get; set; }
+    public Stock stock { get; set; } = null!;
     public double shares { get; set; }
     public double purchasePrice { get; set; }
     public DateTime purchaseDate { get; set; }

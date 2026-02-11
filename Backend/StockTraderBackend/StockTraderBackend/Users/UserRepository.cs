@@ -15,6 +15,16 @@ public class UserRepository
         return users.Find(user => user.userId == userId);
     }
 
+    public User? getUserByEmail(string email)
+    {
+        return users.Find(user => user.email == email);
+    }
+
+    public User? getUserByUsername(string username)
+    {
+        return users.Find(user => user.username == username);
+    }
+
     public List<User> getUsers()
     {
         return users;
@@ -22,7 +32,11 @@ public class UserRepository
 
     public void updateUser(User user)
     {
-        users[users.IndexOf(user)] = user;
+        var index = users.FindIndex(u => u.userId == user.userId);
+        if (index >= 0)
+        {
+            users[index] = user;
+        }
     }
 
     public void deleteByUserId(Guid userId)
