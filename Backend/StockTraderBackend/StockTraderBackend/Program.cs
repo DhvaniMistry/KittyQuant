@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
+using StockTraderBackend.Portfolios;
 using StockTraderBackend.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +33,10 @@ builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+// CHANGE TO ADD SCOPED WHEN THE DB ACTUALLY EXISTS OR IT WILL BE SUPER SLOW
+builder.Services.AddSingleton<UserRepository>();
+builder.Services.AddSingleton<PortfolioRepository>();
+builder.Services.AddScoped<PortfolioService>();
 
 var app = builder.Build();
 
