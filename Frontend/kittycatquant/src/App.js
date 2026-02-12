@@ -50,6 +50,27 @@ function NavBar() {
         </>
       )}
 
+      {/* // Static bar for searching individual stocks
+      // Page will then reflect the searched company, debating on whether to suggest names based on input for now  */}
+        <>
+          <div className="sidebar">
+            <div>
+              <h3>KittyCatQuant</h3>
+              <p className="sub">
+                A stock market simulation platform for learning and experimentation.
+              </p>
+            </div>
+
+            <ul>
+              <li>📈 Simulated market prices</li>
+              <li>💰 Virtual starting cash</li>
+              <li>🧪 Risk-free trading</li>
+              <li>📊 Portfolio tracking</li>
+              <li>⏱ Real-time feel (mock)</li>
+            </ul>
+          </div>
+        </>
+
       {/* Top Nav */}
       <div className="nav">
         <div className="container navInner">
