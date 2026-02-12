@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
 using StockTraderBackend.Portfolios;
+using StockTraderBackend.StockAPI;
+using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,7 +38,11 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // CHANGE TO ADD SCOPED WHEN THE DB ACTUALLY EXISTS OR IT WILL BE SUPER SLOW
 builder.Services.AddSingleton<UserRepository>();
 builder.Services.AddSingleton<PortfolioRepository>();
+builder.Services.AddSingleton<TradeRepository>();
+
 builder.Services.AddScoped<PortfolioService>();
+builder.Services.AddScoped<StockAPIService>();
+builder.Services.AddScoped<TradeService>();
 
 var app = builder.Build();
 
