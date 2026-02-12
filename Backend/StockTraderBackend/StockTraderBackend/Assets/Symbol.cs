@@ -1,0 +1,16 @@
+﻿namespace StockTraderBackend.Assets
+{
+    public class Symbol
+    {
+        public int Id { get; set; }
+        public string Ticker { get; set; } = null!;
+        public string Name { get; set; } = null!;
+        public string Exchange { get; set; } = null!;
+        public AssetTypes AssetType { get; set; } = AssetTypes.Stock!;
+        public bool IsActive { get; set; } = true;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public List<PriceBar> PriceBars { get; set; } = new();
+    }
+
+}

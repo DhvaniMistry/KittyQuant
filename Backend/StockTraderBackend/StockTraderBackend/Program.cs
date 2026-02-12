@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using StockTraderBackend.Data;
 using StockTraderBackend.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +23,9 @@ builder.Services.AddCors(options =>
 });
 
 builder.WebHost.UseUrls("http://0.0.0.0:8080");
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
 var app = builder.Build();
 
