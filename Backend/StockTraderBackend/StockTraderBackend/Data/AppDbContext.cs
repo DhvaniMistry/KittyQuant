@@ -37,7 +37,6 @@
             {
                 e.ToTable("price_bars");
 
-                // composite key for idempotent ingestion
                 e.HasKey(x => new { x.SymbolId, x.Timeframe, x.Ts });
 
                 e.Property(x => x.Timeframe).IsRequired();
@@ -53,7 +52,6 @@
                  .HasForeignKey(x => x.SymbolId)
                  .OnDelete(DeleteBehavior.Cascade);
 
-                // extra index for common queries (optional but useful)
                 e.HasIndex(x => new { x.SymbolId, x.Ts });
             });
         }
