@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
 using StockTraderBackend.Portfolios;
@@ -40,9 +41,14 @@ builder.Services.AddSingleton<UserRepository>();
 builder.Services.AddSingleton<PortfolioRepository>();
 builder.Services.AddSingleton<TradeRepository>();
 
-builder.Services.AddScoped<PortfolioService>();
-builder.Services.AddScoped<StockAPIService>();
-builder.Services.AddScoped<TradeService>();
+builder.Services.AddSingleton<PortfolioService>();
+builder.Services.AddSingleton<StockAPIService>();
+builder.Services.AddSingleton<TradeService>();
+
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 
 var app = builder.Build();
 

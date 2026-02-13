@@ -35,7 +35,7 @@ public class PortfolioService (PortfolioRepository portfolioRepository)
     {
         var portfolio = portfolioRepository.getPortfolioById(portfolioId);
         if (portfolio == null) throw new KeyNotFoundException($"Portfolio not found for portfolio id {portfolioId}");
-        if (portfolio.cashBalance < amount) throw new InvalidOperationException($"Insufficient funds in portfolio id {portfolioId}");
+        if (portfolio.cashBalance < amount) throw new InvalidOperationException($"Insufficient funds in portfolio id {portfolioId} to make transaction of {amount} dollars.");
 
         portfolio.cashBalance -= amount;
         portfolioRepository.updatePortfolio(portfolio);

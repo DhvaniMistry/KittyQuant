@@ -16,6 +16,7 @@ public class Holding
     public Holding(Guid portfolioId, string ticker, decimal quantity, decimal avgBuyPrice)
     {
         this.holdingId = Guid.NewGuid();
+        this.portfolioId = portfolioId;
         this.ticker = ticker;
         this.quantity = quantity;
         this.avgBuyPrice = avgBuyPrice;
