@@ -206,16 +206,19 @@ export default function Dashboard() {
         </div>
 
         <div className="sideNav">
-          <div className={`sideItem ${tab === "portfolio" ? "active" : ""}`} onClick={() => setTab("portfolio")}>
-            Portfolio
-          </div>
-          <div className={`sideItem ${tab === "watchlist" ? "active" : ""}`} onClick={() => setTab("watchlist")}>
-            Watchlist
-          </div>
-          <div className="sideItem">Orders (soon)</div>
-          <div className="sideItem">Predictions (soon)</div>
-          <div className="sideItem">Settings (soon)</div>
+        <div className={`sideItem ${tab === "portfolio" ? "active" : ""}`} onClick={() => setTab("portfolio")}>
+          Portfolio
         </div>
+        <div className={`sideItem ${tab === "watchlist" ? "active" : ""}`} onClick={() => setTab("watchlist")}>
+          Watchlist
+        </div>
+        <div className="sideItem" onClick={() => nav("/buysell")}>
+          Buy and Sell
+        </div>
+        <div className="sideItem">Orders (soon)</div>
+        <div className="sideItem">Predictions (soon)</div>
+        <div className="sideItem">Settings (soon)</div>
+      </div>
 
         <div className="sideBottom">
           <div className="sideItem" onClick={logout}>Log out</div>

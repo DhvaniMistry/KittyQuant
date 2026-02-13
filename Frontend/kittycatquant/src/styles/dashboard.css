@@ -191,8 +191,8 @@
 }
 
 .tab.active{
-  background: rgba(53,208,127,.20);
-  border-color: rgba(53,208,127,.35);
+  background: #30496d;
+  border-color: rgb(34, 54, 83, .35);
   color: rgba(231,238,252,1);
 }
 

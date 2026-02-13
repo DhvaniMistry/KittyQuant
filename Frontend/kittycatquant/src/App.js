@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
+import BuySell from "./pages/BuySell";
 import { useState } from "react";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -113,7 +114,8 @@ export default function App() {
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>}/>
+        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/buysell" element={<ProtectedRoute><BuySell /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   );
