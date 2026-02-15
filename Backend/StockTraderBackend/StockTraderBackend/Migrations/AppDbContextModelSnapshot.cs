@@ -111,6 +111,9 @@ namespace StockTraderBackend.Migrations
                 {
                     b.Navigation("PriceBars");
                 });
+            modelBuilder.Entity<StockTraderBackend.Assets.PriceBar.PriceBar>()
+                 .HasIndex(pb => new { pb.SymbolId, pb.Timeframe, pb.Ts });
+
 #pragma warning restore 612, 618
         }
     }

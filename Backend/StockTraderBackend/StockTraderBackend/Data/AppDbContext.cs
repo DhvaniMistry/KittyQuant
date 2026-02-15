@@ -4,6 +4,7 @@
     using System.Reflection.Emit;
     using Microsoft.EntityFrameworkCore;
     using StockTraderBackend.Assets;
+    using StockTraderBackend.Assets.PriceBar;
 
     public class AppDbContext : DbContext
     {
