@@ -32,7 +32,10 @@ export default function DashboardLayout({ logout, identifier }) {
 
           <div className="sideItem">Orders (soon)</div>
           <div className="sideItem">Predictions (soon)</div>
-          <div className="sideItem">Settings (soon)</div>
+          {/* <div className="sideItem">Settings (soon)</div> */}
+          <div className="sideItem" onClick={() => nav("/setting")}>
+            Settings
+          </div>
         </div>
 
         <div className="sideBottom">
