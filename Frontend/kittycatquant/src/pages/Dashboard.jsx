@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart";
+import axios from "axios";
 import { getSnapshots, getChartCandles } from "../api/massive";
+
+// API
+const API_BASE = process.env.REACT_APP_API_BASE_URL;
+const SYMBOLS = ["AAPL", "GOOGL", "NVDA", "TSLA", "MSFT", "AMZN"];
 
 const money = (n) =>
   typeof n === "number"
@@ -14,7 +19,7 @@ export default function Dashboard() {
   const identifier = localStorage.getItem("kcq_identifier") || "demo";
 
   // Keep these small because Massive Basic is rate-limited
-  const WATCHLIST = useMemo(() => ["AAPL", "MSFT", "NVDA"], []);
+  const WATCHLIST = useMemo(() => SYMBOLS, []);
   const CHART_SYMBOL = "SPY";
 
   const [tab, setTab] = useState("portfolio"); // "portfolio" | "watchlist"
@@ -29,12 +34,13 @@ export default function Dashboard() {
   const [lastUpdatedQuotes, setLastUpdatedQuotes] = useState(null);
   const [lastUpdatedChart, setLastUpdatedChart] = useState(null);
 
-  // Portfolio state (still frontend-only)
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+
   const [cash, setCash] = useState(100000);
-  const [holdings, setHoldings] = useState([
-    { symbol: "AAPL", shares: 10, avgCost: 175.0 },
-    { symbol: "MSFT", shares: 4, avgCost: 380.0 },
-  ]);
+  const [holdings, setHoldings] = useState([]);
 
   // Timers (so we can stop refreshing when leaving dashboard)
   const quotesTimer = useRef(null);
@@ -58,18 +64,55 @@ export default function Dashboard() {
 
   const totalValue = cash + holdingsValue;
 
-  // --- Fetchers ---
+  async function searchCompanies(term) {
+  setSearchTerm(term);
+  if (!term) {
+    setSearchResults([]);
+    return;
+  }
+  try {
+    setSearchLoading(true);
+    const res = await axios.get(
+      `${API_BASE}/api/market/bars?symbol=${term}&timeframe=1D`
+    );
+    setSearchResults(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setSearchResults([]);
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
   async function refreshQuotes() {
     try {
       setQuotesLoading(true);
       setError(null);
-      const data = await getSnapshots(WATCHLIST);
-      setQuotes(data);
+
+      const results = await Promise.all(
+        WATCHLIST.map(async (symbol) => {
+          const res = await axios.get(
+            `${API_BASE}/api/market/bars?symbol=${symbol}&timeframe=1D`
+          );
+          const latest = res.data?.data?.slice(-1)[0];
+          return {
+            symbol,
+            price: latest?.c ?? null,
+            change: latest ? latest.c - latest.o : null,
+            changePct: latest ? ((latest.c - latest.o) / latest.o) * 100 : null,
+            updatedAt: latest?.t ?? null
+          };
+        })
+      );
+      setQuotes(results);
       setLastUpdatedQuotes(new Date());
-    } catch (e) {
-      console.error(e);
-      setError(e);
-    } finally {
+    }
+
+    catch (err) {
+      console.error(err);
+      setError(err);
+    }
+    finally {
       setQuotesLoading(false);
     }
   }
@@ -89,11 +132,32 @@ export default function Dashboard() {
     }
   }
 
-  // --- Auto-refresh strategy ---
+  async function fetchPortfolio() {
+    try {
+      const res = await axios.get(
+        `${API_BASE}/portfolio/${identifier}`
+      );
+      const backendHoldings = res.data?.holdings ?? [];
+      const formatted = backendHoldings.map(h => ({
+        symbol: h.ticker,
+        shares: h.quantity,
+        avgCost: h.avgBuyPrice
+
+      }));
+      setHoldings(formatted);
+      setCash(res.data?.cashBalance ?? 0);
+    }
+
+    catch (err) {
+      console.error(err);
+    }
+  }
+
   useEffect(() => {
     // initial load
     refreshQuotes();
     refreshChart();
+    fetchPortfolio(); 
 
     // Quotes: every 90 seconds (safe for rate limits if watchlist is small)
     quotesTimer.current = setInterval(refreshQuotes, 90_000);
@@ -199,9 +263,34 @@ export default function Dashboard() {
         </div>
 
         <div className="sideSearch">
-          <input placeholder="Search stock or name" disabled />
+          <input
+            placeholder="Search for stock"
+            value={searchTerm}
+            onChange={(e) => searchCompanies(e.target.value)}
+          />
+          {searchLoading && (
+            <div style={{ fontSize: 12 }}>Searching...</div>
+          )}
+
+          {searchResults.length > 0 && (
+            <div className="searchResults">
+              {searchResults.map((symbol, index) => (
+                <div
+                  key={index}
+                  className="searchResultItem"
+                  style={{
+                    padding: "6px",
+                    cursor: "pointer",
+                    background: "rgba(255,255,255,0.05)",
+                    marginTop: "4px"
+                  }}
+                >
+                  {symbol}
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Massive plan: delayed + rate-limited updates
           </div>
         </div>
 

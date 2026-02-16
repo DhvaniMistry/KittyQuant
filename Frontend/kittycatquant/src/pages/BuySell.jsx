@@ -4,7 +4,6 @@ import "../styles/dashboard.css";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
 
-
 const money = (n) =>
   typeof n === "number"
     ? n.toLocaleString(undefined, { style: "currency", currency: "USD" })
@@ -255,10 +254,10 @@ export default function BuySell() {
           { symbol: "AMZN", name: "Amazon.com Inc." },
           { symbol: "NVDA", name: "NVIDIA Corporation" },
           { symbol: "TSLA", name: "Tesla Inc." },
-          { symbol: "META", name: "Meta Platforms Inc." },
-          { symbol: "BRK.B", name: "Berkshire Hathaway Inc." },
-          { symbol: "JPM", name: "JPMorgan Chase & Co." },
-          { symbol: "V", name: "Visa Inc." },
+          // { symbol: "META", name: "Meta Platforms Inc." },
+          // { symbol: "BRK.B", name: "Berkshire Hathaway Inc." },
+          // { symbol: "JPM", name: "JPMorgan Chase & Co." },
+          // { symbol: "V", name: "Visa Inc." },
         ].filter(
           (stock) =>
             stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -493,7 +492,7 @@ export default function BuySell() {
         <div className="sideSearch">
           <input placeholder="Search stock or name" disabled />
           <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Historical data from backend · Delayed quotes
+            {/* Historical data from backend · Delayed quotes */}
           </div>
         </div>
 
@@ -532,7 +531,7 @@ export default function BuySell() {
                 fontSize: 15,
                 outline: "none"
               }}
-              placeholder="Search stocks by symbol or company name..."
+              placeholder="Search stocks by symbol or company name"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={(e) => e.target.style.borderColor = "rgba(110,168,254,.55)"}
