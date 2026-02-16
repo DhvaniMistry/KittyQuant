@@ -53,7 +53,7 @@ public class AuthController : ControllerBase
     {
         var user = new User(request.username, request.password, request.email);
 
-        _userRepository.addUser(user);
+        _userRepository.addUserAsync(user);
         // should never be null because one is added in the constructor for user but could be something to come back to
         _portfolioService.createPortfolio(user.portfolios.FirstOrDefault());
 
@@ -88,11 +88,11 @@ public class AuthController : ControllerBase
 
         if (request.email != null)
         {
-            u = await _userRepository.getUserByEmail(request.email);
+            u = await _userRepository.getUserByEmailAsync(request.email);
         }
         else if (request.username != null)
         {
-            u = await _userRepository.getUserByUsername(request.username);
+            u = await _userRepository.getUserByUsernameAsync(request.username);
         }
         else
         {

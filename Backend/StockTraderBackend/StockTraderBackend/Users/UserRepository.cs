@@ -12,43 +12,43 @@ public class UserRepository
         _db = db;
     }
 
-    public async Task addUser(User user, CancellationToken ct = default)
+    public async Task addUserAsync(User user, CancellationToken ct = default)
     {
         _db.Users.Add(user);
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<User?> getUserById(Guid userId, CancellationToken ct = default)
+    public async Task<User?> getUserByIdAsync(Guid userId, CancellationToken ct = default)
     {
         return await _db.Users
             .FirstOrDefaultAsync(u => u.userId == userId, ct);
     }
 
-    public async Task<User?> getUserByEmail(string email, CancellationToken ct = default)
+    public async Task<User?> getUserByEmailAsync(string email, CancellationToken ct = default)
     {
         return await _db.Users
             .FirstOrDefaultAsync(u => u.email == email, ct);
     }
 
-    public async Task<User?> getUserByUsername(string username, CancellationToken ct = default)
+    public async Task<User?> getUserByUsernameAsync(string username, CancellationToken ct = default)
     {
         return await _db.Users
             .FirstOrDefaultAsync(u => u.username == username, ct);
     }
 
-    public async Task<List<User>> getUsers(CancellationToken ct = default)
+    public async Task<List<User>> getUsersAsync(CancellationToken ct = default)
     {
         return await _db.Users
             .ToListAsync(ct);
     }
 
-    public async Task updateUser(User user, CancellationToken ct = default)
+    public async Task updateUserAsync(User user, CancellationToken ct = default)
     {
         _db.Users.Update(user);
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task deleteUserById(Guid userId, CancellationToken ct = default)
+    public async Task deleteUserByIdAsync(Guid userId, CancellationToken ct = default)
     {
         var old = await _db.Users
             .FirstOrDefaultAsync(u => u.userId == userId, ct);
@@ -60,7 +60,7 @@ public class UserRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task deleteUser(User user, CancellationToken ct = default)
+    public async Task deleteUserAsync(User user, CancellationToken ct = default)
     {
         _db.Users.Remove(user);
         await _db.SaveChangesAsync(ct);
