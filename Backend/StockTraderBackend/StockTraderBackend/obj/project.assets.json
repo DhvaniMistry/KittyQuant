@@ -75,19 +75,19 @@
     ]
   },
   "packageFolders": {
-    "/Users/petercollins/.nuget/packages/": {}
+    "C:\\Users\\Keith Wendl\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/petercollins/ug_hf_5/Backend/StockTraderBackend/StockTraderBackend/StockTraderBackend.csproj",
+      "projectUniqueName": "C:\\Users\\Keith Wendl\\CS Capstone\\ug_hf_5\\Backend\\StockTraderBackend\\StockTraderBackend\\StockTraderBackend.csproj",
       "projectName": "StockTraderBackend",
-      "projectPath": "/Users/petercollins/ug_hf_5/Backend/StockTraderBackend/StockTraderBackend/StockTraderBackend.csproj",
-      "packagesPath": "/Users/petercollins/.nuget/packages/",
-      "outputPath": "/Users/petercollins/ug_hf_5/Backend/StockTraderBackend/StockTraderBackend/obj/",
+      "projectPath": "C:\\Users\\Keith Wendl\\CS Capstone\\ug_hf_5\\Backend\\StockTraderBackend\\StockTraderBackend\\StockTraderBackend.csproj",
+      "packagesPath": "C:\\Users\\Keith Wendl\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\Keith Wendl\\CS Capstone\\ug_hf_5\\Backend\\StockTraderBackend\\StockTraderBackend\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/Users/petercollins/.nuget/NuGet/NuGet.Config"
+        "C:\\Users\\Keith Wendl\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net9.0"
@@ -141,7 +141,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/9.0.304/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.311/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

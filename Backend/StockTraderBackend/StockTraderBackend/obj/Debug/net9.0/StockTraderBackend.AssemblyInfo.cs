@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("StockTraderBackend")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a0bbb0adfc06b63031b094c486f15d6e1b6f355f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+816f62956d734cb7356380637128aa481774bfe9")]
 [assembly: System.Reflection.AssemblyProductAttribute("StockTraderBackend")]
 [assembly: System.Reflection.AssemblyTitleAttribute("StockTraderBackend")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
