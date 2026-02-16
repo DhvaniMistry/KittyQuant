@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart";
 
+const API_BASE = process.env.REACT_APP_API_BASE_URL;
+
 const money = (n) =>
   typeof n === "number" && Number.isFinite(n)
     ? n.toLocaleString(undefined, { style: "currency", currency: "USD" })
