@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart";
+import axios from "axios";
 import { getSnapshots, getChartCandles } from "../api/massive";
+
+// API
+const API_BASE = process.env.REACT_APP_API_BASE_URL;
 
 const money = (n) =>
   typeof n === "number"
@@ -14,7 +18,7 @@ export default function Dashboard() {
   const identifier = localStorage.getItem("kcq_identifier") || "demo";
 
   // Keep these small because Massive Basic is rate-limited
-  const WATCHLIST = useMemo(() => ["AAPL", "MSFT", "NVDA"], []);
+  const WATCHLIST = useMemo(() => ["AAPL", "", "NVDA"], []);
   const CHART_SYMBOL = "SPY";
 
   const [tab, setTab] = useState("portfolio"); // "portfolio" | "watchlist"
@@ -28,6 +32,11 @@ export default function Dashboard() {
 
   const [lastUpdatedQuotes, setLastUpdatedQuotes] = useState(null);
   const [lastUpdatedChart, setLastUpdatedChart] = useState(null);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+
 
   // Portfolio state (still frontend-only)
   const [cash, setCash] = useState(100000);
@@ -57,6 +66,26 @@ export default function Dashboard() {
   }, [holdings, priceMap]);
 
   const totalValue = cash + holdingsValue;
+
+  async function searchCompanies(term) {
+  setSearchTerm(term);
+  if (!term) {
+    setSearchResults([]);
+    return;
+  }
+  try {
+    setSearchLoading(true);
+    const res = await axios.get(
+      `${API_BASE}/api/market/bars?symbol=${term}&timeframe=1D`
+    );
+    setSearchResults(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setSearchResults([]);
+    } finally {
+      setSearchLoading(false);
+    }
+  }
 
   // --- Fetchers ---
   async function refreshQuotes() {
@@ -199,9 +228,34 @@ export default function Dashboard() {
         </div>
 
         <div className="sideSearch">
-          <input placeholder="Search stock or name" disabled />
+          <input
+            placeholder="Search for stock"
+            value={searchTerm}
+            onChange={(e) => searchCompanies(e.target.value)}
+          />
+          {searchLoading && (
+            <div style={{ fontSize: 12 }}>Searching...</div>
+          )}
+
+          {searchResults.length > 0 && (
+            <div className="searchResults">
+              {searchResults.map((symbol, index) => (
+                <div
+                  key={index}
+                  className="searchResultItem"
+                  style={{
+                    padding: "6px",
+                    cursor: "pointer",
+                    background: "rgba(255,255,255,0.05)",
+                    marginTop: "4px"
+                  }}
+                >
+                  {symbol}
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Massive plan: delayed + rate-limited updates
           </div>
         </div>
 
