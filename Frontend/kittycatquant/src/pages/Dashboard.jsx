@@ -330,7 +330,9 @@ export default function Dashboard() {
           </div>
           <div className="sideItem">Orders (soon)</div>
           <div className="sideItem">Predictions (soon)</div>
-          <div className="sideItem">Settings (soon)</div>
+          <div className="sideItem" onClick={() => nav("/setting")}>
+            Settings
+          </div>
         </div>
 
         <div className="sideBottom">
@@ -437,14 +439,14 @@ export default function Dashboard() {
                         {money(r.ret)} ({pctText(r.retPct)})
                       </td>
                       <td>{money(r.price)}</td>
-                      <td style={{ display: "flex", gap: 8 }}>
+                      {/* <td style={{ display: "flex", gap: 8 }}>
                         <button className="btn" onClick={() => executeTrade(r.symbol, "BUY")}>
                           Buy
                         </button>
                         <button className="btn" onClick={() => executeTrade(r.symbol, "SELL")}>
                           Sell
                         </button>
-                      </td>
+                      </td> */}
                     </tr>
                   ))
                 )}
@@ -477,14 +479,14 @@ export default function Dashboard() {
                       <td style={{ color: "rgba(231,238,252,.6)" }}>
                         {q.updatedAt ? String(q.updatedAt).slice(11, 19) : "—"}
                       </td>
-                      <td style={{ display: "flex", gap: 8 }}>
+                      {/* <td style={{ display: "flex", gap: 8 }}>
                         <button className="btn" onClick={() => executeTrade(q.symbol, "BUY")}>
                           Buy
                         </button>
                         <button className="btn" onClick={() => executeTrade(q.symbol, "SELL")}>
                           Sell
                         </button>
-                      </td>
+                      </td> */}
                     </tr>
                   ))
                 )}
