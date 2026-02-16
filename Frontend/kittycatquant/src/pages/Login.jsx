@@ -29,6 +29,8 @@ export default function Login() {
       // Save auth info locally (adjust once you confirm response shape)
       localStorage.setItem("kcq_logged_in", "true");
       localStorage.setItem("kcq_identifier", identifier);
+      if (res.data?.userId) localStorage.setItem("kcq_userId", res.data.userId);
+
 
       // If backend returns a token, store it
       if (res.data?.token) {
