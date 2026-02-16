@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using StockTraderBackend.Portfolios;
 using StockTraderBackend.Users.HelperClasses;
 
 namespace StockTraderBackend.Users.Controllers;
@@ -20,14 +21,16 @@ namespace StockTraderBackend.Users.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly UserRepository _userRepository;
+    private readonly PortfolioService _portfolioService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthController"/>.
     /// </summary>
     /// <param name="userRepository">Repository used for user storage and lookup.</param>
-    public AuthController(UserRepository userRepository)
+    public AuthController(UserRepository userRepository, PortfolioService portfolioService)
     {
         _userRepository = userRepository;
+        _portfolioService = portfolioService;
     }
 
     /// <summary>
@@ -51,6 +54,7 @@ public class AuthController : ControllerBase
         var user = new User(request.username, request.password, request.email);
 
         _userRepository.addUser(user);
+        _portfolioService.createPortfolio(user.portfolio);
 
         // 201 Created + returned object
         return Created("", user);

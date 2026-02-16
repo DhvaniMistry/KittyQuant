@@ -1,5 +1,9 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
+using StockTraderBackend.Portfolios;
+using StockTraderBackend.StockAPI;
+using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +36,19 @@ builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+// CHANGE TO ADD SCOPED WHEN THE DB ACTUALLY EXISTS OR IT WILL BE SUPER SLOW
+builder.Services.AddSingleton<UserRepository>();
+builder.Services.AddSingleton<PortfolioRepository>();
+builder.Services.AddSingleton<TradeRepository>();
+
+builder.Services.AddSingleton<PortfolioService>();
+builder.Services.AddSingleton<StockAPIService>();
+builder.Services.AddSingleton<TradeService>();
+
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 
 var app = builder.Build();
 
