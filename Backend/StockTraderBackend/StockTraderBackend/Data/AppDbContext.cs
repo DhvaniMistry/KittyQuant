@@ -1,4 +1,6 @@
-﻿namespace StockTraderBackend.Data
+﻿using StockTraderBackend.Users;
+
+namespace StockTraderBackend.Data
 {
     using System.Collections.Generic;
     using System.Reflection.Emit;
@@ -12,6 +14,7 @@
         public DbSet<Symbol> Symbols => Set<Symbol>();
         public DbSet<PriceBar> PriceBars => Set<PriceBar>();
         public DbSet<Portfolio> Portfolios => Set<Portfolio>();
+        public DbSet<User> Users => Set<User>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -89,6 +92,33 @@
                     .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasIndex(p => p.userId);
+            });
+            modelBuilder.Entity<User>(e =>
+            {
+                e.ToTable("users");
+
+                e.HasKey(u => u.userId);
+
+                e.Property(u => u.userId)
+                    .ValueGeneratedNever();
+
+                e.Property(u => u.username)
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasDefaultValue("Default");
+
+                e.Property(u => u.email)
+                    .IsRequired()
+                    .HasMaxLength(256);
+
+                e.Property(u => u.password)
+                    .IsRequired()
+                    .HasMaxLength(512); // enough for a bcrypt hash
+
+                e.HasMany<Portfolio>(u => u.portfolios)
+                    .WithOne(p => p.user)
+                    .HasForeignKey(p => p.userId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

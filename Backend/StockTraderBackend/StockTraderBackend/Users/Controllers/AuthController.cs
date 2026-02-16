@@ -54,7 +54,8 @@ public class AuthController : ControllerBase
         var user = new User(request.username, request.password, request.email);
 
         _userRepository.addUser(user);
-        _portfolioService.createPortfolio(user.portfolio);
+        // should never be null because one is added in the constructor for user but could be something to come back to
+        _portfolioService.createPortfolio(user.portfolios.FirstOrDefault());
 
         // 201 Created + returned object
         return Created("", user);
@@ -81,17 +82,17 @@ public class AuthController : ControllerBase
     [HttpPost("login", Name = "Login")]
     [ProducesResponseType(typeof(User), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public ActionResult<User> Login([FromBody] LoginRequest request)
+    public async Task<ActionResult<User>> Login([FromBody] LoginRequest request)
     {
         User? u;
 
         if (request.email != null)
         {
-            u = _userRepository.getUserByEmail(request.email);
+            u = await _userRepository.getUserByEmail(request.email);
         }
         else if (request.username != null)
         {
-            u = _userRepository.getUserByUsername(request.username);
+            u = await _userRepository.getUserByUsername(request.username);
         }
         else
         {

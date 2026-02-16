@@ -14,7 +14,7 @@ public class User
     public string email { get; set; }
 
     [JsonIgnore]
-    public Portfolio portfolio { get; set; } = null!;
+    public ICollection<Portfolio> portfolios { get; set; } = new List<Portfolio>();
 
     public User(string username, string password, string email)
     {
@@ -22,7 +22,7 @@ public class User
         this.username = username;
         this.password = password;
         this.email = email;
-        this.portfolio = new Portfolio(this);
+        this.portfolios.Add(new Portfolio(this));
     }
     
     

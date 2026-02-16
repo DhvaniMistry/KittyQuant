@@ -38,9 +38,9 @@ public class UserController : ControllerBase
     /// <response code="200">Returns the list of users.</response>
     [HttpGet(Name = "GetUsers")]
     [ProducesResponseType(typeof(IEnumerable<User>), StatusCodes.Status200OK)]
-    public IEnumerable<User> Get()
+    public async Task<IEnumerable<User>> Get()
     {
-        return _userRepository.getUsers();
+        return await _userRepository.getUsers();
     }
 
 
@@ -62,9 +62,9 @@ public class UserController : ControllerBase
     [HttpPut("{userId}", Name = "UpdateUser")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<User> UpdateUser([FromRoute] Guid userId, [FromBody] User user)
+    public async Task<ActionResult<User>> UpdateUser([FromRoute] Guid userId, [FromBody] User user)
     {
-        User? old = _userRepository.getUserById(userId);
+        User? old = await _userRepository.getUserById(userId);
         if (old == null)
         {
             return NotFound();
@@ -88,9 +88,9 @@ public class UserController : ControllerBase
     [HttpDelete("{userId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult DeleteUser([FromRoute] Guid userId)
+    public async Task<ActionResult> DeleteUser([FromRoute] Guid userId)
     {
-        User? old = _userRepository.getUserById(userId);
+        User? old = await _userRepository.getUserById(userId);
         if (old == null)
         {
             return NotFound();
