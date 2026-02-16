@@ -1,56 +1,68 @@
+using StockTraderBackend.Data;
+using Microsoft.EntityFrameworkCore;
+
 namespace StockTraderBackend.Users;
 
 public class UserRepository
 {
-    // In memory array for storage until we establish a DB
-    public List<User> users { get; set; } = new List<User>();
+    private readonly AppDbContext _db;
 
-    public void addUser(User user)
+    public UserRepository(AppDbContext db)
     {
-        users.Add(user);
+        _db = db;
     }
 
-    public User? getUserById(Guid userId)
+    public async Task addUserAsync(User user, CancellationToken ct = default)
     {
-        return users.Find(user => user.userId == userId);
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(ct);
     }
 
-    public User? getUserByEmail(string email)
+    public async Task<User?> getUserByIdAsync(Guid userId, CancellationToken ct = default)
     {
-        return users.Find(user => user.email == email);
+        return await _db.Users
+            .FirstOrDefaultAsync(u => u.userId == userId, ct);
     }
 
-    public User? getUserByUsername(string username)
+    public async Task<User?> getUserByEmailAsync(string email, CancellationToken ct = default)
     {
-        return users.Find(user => user.username == username);
+        return await _db.Users
+            .FirstOrDefaultAsync(u => u.email == email, ct);
     }
 
-    public List<User> getUsers()
+    public async Task<User?> getUserByUsernameAsync(string username, CancellationToken ct = default)
     {
-        return users;
+        return await _db.Users
+            .FirstOrDefaultAsync(u => u.username == username, ct);
     }
 
-    public void updateUser(User user)
+    public async Task<List<User>> getUsersAsync(CancellationToken ct = default)
     {
-        var index = users.FindIndex(u => u.userId == user.userId);
-        if (index >= 0)
-        {
-            users[index] = user;
-        }
+        return await _db.Users
+            .ToListAsync(ct);
     }
 
-    public void deleteByUserId(Guid userId)
+    public async Task updateUserAsync(User user, CancellationToken ct = default)
     {
-        User? old = users.Find(user => user.userId == userId);
+        _db.Users.Update(user);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task deleteUserByIdAsync(Guid userId, CancellationToken ct = default)
+    {
+        var old = await _db.Users
+            .FirstOrDefaultAsync(u => u.userId == userId, ct);
+
         if (old == null)
-        {
-            // error? idk exceptions in c# yet
-        }
-        users.Remove(old);
+            throw new KeyNotFoundException($"User with id {userId} not found");
+
+        _db.Users.Remove(old);
+        await _db.SaveChangesAsync(ct);
     }
 
-    public void deleteUser(User user)
+    public async Task deleteUserAsync(User user, CancellationToken ct = default)
     {
-        users.Remove(user);
+        _db.Users.Remove(user);
+        await _db.SaveChangesAsync(ct);
     }
 }

@@ -20,18 +20,24 @@ public class PortfolioRepository
     public async Task<Portfolio?> getPortfolioById(Guid portfolioId, CancellationToken ct = default)
     {
         return await _db.Portfolios
+            .Include(p => p.holdings)
+            .Include(p => p.trades)
             .FirstOrDefaultAsync(p => p.portfolioId == portfolioId, ct);
     }
 
     public async Task<Portfolio?> getPortfolioByUserId(Guid userId, CancellationToken ct = default)
     {
         return await _db.Portfolios
+            .Include(p => p.holdings)
+            .Include(p => p.trades)
             .FirstOrDefaultAsync(p => p.userId == userId, ct);
     }
 
     public async Task<List<Portfolio>> getPortfolios(CancellationToken ct = default)
     {
         return await _db.Portfolios
+            .Include(p => p.holdings)
+            .Include(p => p.trades)
             .ToListAsync(ct);
     }
 
@@ -45,6 +51,8 @@ public class PortfolioRepository
     public async Task deletePortfolioById(Guid portfolioId, CancellationToken ct = default)
     {
         var old = await _db.Portfolios
+            .Include(p => p.holdings)
+            .Include(p => p.trades)
             .FirstOrDefaultAsync(p => p.portfolioId == portfolioId, ct);
 
         if (old == null)

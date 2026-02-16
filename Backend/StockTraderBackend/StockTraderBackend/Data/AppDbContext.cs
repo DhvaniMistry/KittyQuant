@@ -1,4 +1,8 @@
-﻿namespace StockTraderBackend.Data
+﻿using StockTraderBackend.Holdings;
+using StockTraderBackend.Trades;
+using StockTraderBackend.Users;
+
+namespace StockTraderBackend.Data
 {
     using System.Collections.Generic;
     using System.Reflection.Emit;
@@ -12,6 +16,9 @@
         public DbSet<Symbol> Symbols => Set<Symbol>();
         public DbSet<PriceBar> PriceBars => Set<PriceBar>();
         public DbSet<Portfolio> Portfolios => Set<Portfolio>();
+        public DbSet<User> Users => Set<User>();
+        public DbSet<Trade> Trades => Set<Trade>();
+        public DbSet<Holding> Holdings => Set<Holding>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -89,6 +96,105 @@
                     .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasIndex(p => p.userId);
+            });
+            modelBuilder.Entity<User>(e =>
+            {
+                e.ToTable("users");
+
+                e.HasKey(u => u.userId);
+
+                e.Property(u => u.userId)
+                    .ValueGeneratedNever();
+
+                e.Property(u => u.username)
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasDefaultValue("Default");
+
+                e.Property(u => u.email)
+                    .IsRequired()
+                    .HasMaxLength(256);
+
+                e.Property(u => u.password)
+                    .IsRequired()
+                    .HasMaxLength(512); // enough for a bcrypt hash
+
+                e.HasMany<Portfolio>(u => u.portfolios)
+                    .WithOne(p => p.user)
+                    .HasForeignKey(p => p.userId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<Trade>(e =>
+            {
+                e.ToTable("trades");
+
+                e.HasKey(t => t.tradeId);
+
+                e.Property(t => t.tradeId)
+                    .ValueGeneratedNever();
+
+                e.Property(t => t.ticker)
+                    .IsRequired()
+                    .HasMaxLength(10);
+
+                e.Property(t => t.tradeType)
+                    .IsRequired()
+                    .HasConversion<string>(); // stores "Buy"/"Sell" instead of 0/1
+
+                e.Property(t => t.quantity)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,8)"); // 8 decimal places for fractional shares
+
+                e.Property(t => t.priceAtTrade)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,2)");
+
+                e.Property(t => t.totalValue)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,2)");
+
+                e.Property(t => t.executedAt)
+                    .IsRequired()
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                // Trade many -> 1 Portfolio
+                e.HasOne(t => t.portfolio)
+                    .WithMany(p => p.trades)
+                    .HasForeignKey(t => t.portfolioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(t => t.portfolioId); // useful since you'll query trades by portfolio often
+                e.HasIndex(t => t.ticker);      // useful for stock-specific history queries
+            });
+            modelBuilder.Entity<Holding>(e =>
+            {
+                e.ToTable("holdings");
+
+                e.HasKey(h => h.holdingId);
+
+                e.Property(h => h.holdingId)
+                    .ValueGeneratedNever();
+
+                e.Property(h => h.ticker)
+                    .IsRequired()
+                    .HasMaxLength(10);
+
+                e.Property(h => h.quantity)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,8)");
+
+                e.Property(h => h.avgBuyPrice)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,2)");
+
+                e.HasOne(h => h.portfolio)
+                    .WithMany(p => p.holdings)
+                    .HasForeignKey(h => h.portfolioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(h => h.portfolioId);
+                e.HasIndex(h => h.ticker);
             });
         }
     }

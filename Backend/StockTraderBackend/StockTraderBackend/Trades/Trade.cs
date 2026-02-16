@@ -18,18 +18,19 @@ public class Trade
     public decimal quantity { get; set; }
     public decimal priceAtTrade { get; set; }
     public decimal totalValue { get; set; }
-    public DateTime exectuedAt { get; set; } = DateTime.UtcNow;
+    public DateTime executedAt { get; set; } = DateTime.UtcNow;
 
     public Trade(Guid portfolioId, string ticker, TradeType tradeType, decimal quantity, decimal priceAtTrade,
         decimal totalValue)
     {
+        this.tradeId = Guid.NewGuid();
         this.portfolioId = portfolioId;
         this.ticker = ticker;
         this.tradeType = tradeType;
         this.quantity = quantity;
         this.priceAtTrade = priceAtTrade;
         this.totalValue = totalValue;
-        this.exectuedAt = DateTime.UtcNow;
+        this.executedAt = DateTime.UtcNow;
     }
     
 }

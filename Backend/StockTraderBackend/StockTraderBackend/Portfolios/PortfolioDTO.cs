@@ -19,10 +19,10 @@ public class PortfolioDTO
         {
             portfolioId = portfolio.portfolioId,
             name = portfolio.name,
-            cashBalance = portfolio.cashBalance,
+            cashBalance = Math.Round(portfolio.cashBalance, 2),
             trades = portfolio.trades.ToList(),
             holdings = portfolio.holdings.ToList(),
-            holdingValue = portfolio.holdings.Sum(h => h.quantity * h.avgBuyPrice)
+            holdingValue = Math.Round(portfolio.holdings.Sum(h => h.quantity * h.avgBuyPrice), 2)
         };
     }
     

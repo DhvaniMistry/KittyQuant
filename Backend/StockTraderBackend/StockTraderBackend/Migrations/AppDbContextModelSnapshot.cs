@@ -96,6 +96,133 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("symbols", (string)null);
                 });
 
+            modelBuilder.Entity("StockTraderBackend.Holdings.Holding", b =>
+                {
+                    b.Property<Guid>("holdingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("avgBuyPrice")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("portfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("quantity")
+                        .HasColumnType("numeric(18,8)");
+
+                    b.Property<string>("ticker")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("holdingId");
+
+                    b.HasIndex("portfolioId");
+
+                    b.HasIndex("ticker");
+
+                    b.ToTable("holdings", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
+                {
+                    b.Property<Guid>("portfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("cashBalance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(1000000m);
+
+                    b.Property<DateTime>("createdAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("name")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("Default");
+
+                    b.Property<Guid>("userId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("portfolioId");
+
+                    b.HasIndex("userId");
+
+                    b.ToTable("portfolios", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Trades.Trade", b =>
+                {
+                    b.Property<Guid>("tradeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("executedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("portfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("priceAtTrade")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("quantity")
+                        .HasColumnType("numeric(18,8)");
+
+                    b.Property<string>("ticker")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("totalValue")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("tradeType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("tradeId");
+
+                    b.HasIndex("portfolioId");
+
+                    b.HasIndex("ticker");
+
+                    b.ToTable("trades", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Users.User", b =>
+                {
+                    b.Property<Guid>("userId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("password")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("username")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("Default");
+
+                    b.HasKey("userId");
+
+                    b.ToTable("users", (string)null);
+                });
+
             modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.PriceBar", b =>
                 {
                     b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
@@ -107,9 +234,54 @@ namespace StockTraderBackend.Migrations
                     b.Navigation("Symbol");
                 });
 
+            modelBuilder.Entity("StockTraderBackend.Holdings.Holding", b =>
+                {
+                    b.HasOne("StockTraderBackend.Portfolios.Portfolio", "portfolio")
+                        .WithMany("holdings")
+                        .HasForeignKey("portfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("portfolio");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
+                {
+                    b.HasOne("StockTraderBackend.Users.User", "user")
+                        .WithMany("portfolios")
+                        .HasForeignKey("userId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("user");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Trades.Trade", b =>
+                {
+                    b.HasOne("StockTraderBackend.Portfolios.Portfolio", "portfolio")
+                        .WithMany("trades")
+                        .HasForeignKey("portfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("portfolio");
+                });
+
             modelBuilder.Entity("StockTraderBackend.Assets.Symbol", b =>
                 {
                     b.Navigation("PriceBars");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
+                {
+                    b.Navigation("holdings");
+
+                    b.Navigation("trades");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Users.User", b =>
+                {
+                    b.Navigation("portfolios");
                 });
 #pragma warning restore 612, 618
         }

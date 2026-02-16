@@ -49,12 +49,11 @@ public class AuthController : ControllerBase
     [HttpPost("register", Name = "RegisterUser")]
     [ProducesResponseType(typeof(User), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<User> RegisterUser([FromBody] RegisterUserRequest request)
+    public async Task<ActionResult<User>> RegisterUser([FromBody] RegisterUserRequest request)
     {
         var user = new User(request.username, request.password, request.email);
 
-        _userRepository.addUser(user);
-        _portfolioService.createPortfolio(user.portfolio);
+        await _userRepository.addUserAsync(user);
 
         // 201 Created + returned object
         return Created("", user);
@@ -81,17 +80,17 @@ public class AuthController : ControllerBase
     [HttpPost("login", Name = "Login")]
     [ProducesResponseType(typeof(User), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public ActionResult<User> Login([FromBody] LoginRequest request)
+    public async Task<ActionResult<User>> Login([FromBody] LoginRequest request)
     {
         User? u;
 
         if (request.email != null)
         {
-            u = _userRepository.getUserByEmail(request.email);
+            u = await _userRepository.getUserByEmailAsync(request.email);
         }
         else if (request.username != null)
         {
-            u = _userRepository.getUserByUsername(request.username);
+            u = await _userRepository.getUserByUsernameAsync(request.username);
         }
         else
         {

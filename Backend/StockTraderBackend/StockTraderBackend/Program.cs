@@ -14,8 +14,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
-builder.Services.AddSingleton<UserRepository>();
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
@@ -42,10 +40,9 @@ builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
-// CHANGE TO ADD SCOPED WHEN THE DB ACTUALLY EXISTS OR IT WILL BE SUPER SLOW
-builder.Services.AddSingleton<UserRepository>();
+builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<PortfolioRepository>();
-builder.Services.AddSingleton<TradeRepository>();
+builder.Services.AddScoped<TradeRepository>();
 
 builder.Services.AddScoped<PortfolioService>();
 builder.Services.AddScoped<StockAPIService>();
