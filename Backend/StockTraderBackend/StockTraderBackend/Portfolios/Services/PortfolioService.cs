@@ -109,4 +109,15 @@ public class PortfolioService(PortfolioRepository portfolioRepository)
 
         await portfolioRepository.updatePortfolio(portfolio, ct);
     }
+    
+    // Returns the raw entity, not a DTO, so TradeService can mutate it
+    public async Task<Portfolio?> getPortfolioEntityById(Guid id, CancellationToken ct = default)
+    {
+        return await portfolioRepository.getPortfolioById(id, ct);
+    }
+
+    public async Task updatePortfolio(Portfolio portfolio, CancellationToken ct = default)
+    {
+        await portfolioRepository.updatePortfolio(portfolio, ct);
+    }
 }

@@ -49,13 +49,11 @@ public class AuthController : ControllerBase
     [HttpPost("register", Name = "RegisterUser")]
     [ProducesResponseType(typeof(User), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<User> RegisterUser([FromBody] RegisterUserRequest request)
+    public async Task<ActionResult<User>> RegisterUser([FromBody] RegisterUserRequest request)
     {
         var user = new User(request.username, request.password, request.email);
 
-        _userRepository.addUserAsync(user);
-        // should never be null because one is added in the constructor for user but could be something to come back to
-        _portfolioService.createPortfolio(user.portfolios.FirstOrDefault());
+        await _userRepository.addUserAsync(user);
 
         // 201 Created + returned object
         return Created("", user);

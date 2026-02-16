@@ -23,6 +23,7 @@ public class Trade
     public Trade(Guid portfolioId, string ticker, TradeType tradeType, decimal quantity, decimal priceAtTrade,
         decimal totalValue)
     {
+        this.tradeId = Guid.NewGuid();
         this.portfolioId = portfolioId;
         this.ticker = ticker;
         this.tradeType = tradeType;

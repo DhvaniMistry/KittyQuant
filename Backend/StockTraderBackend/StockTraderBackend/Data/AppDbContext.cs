@@ -1,4 +1,5 @@
-﻿using StockTraderBackend.Trades;
+﻿using StockTraderBackend.Holdings;
+using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 
 namespace StockTraderBackend.Data
@@ -17,6 +18,7 @@ namespace StockTraderBackend.Data
         public DbSet<Portfolio> Portfolios => Set<Portfolio>();
         public DbSet<User> Users => Set<User>();
         public DbSet<Trade> Trades => Set<Trade>();
+        public DbSet<Holding> Holdings => Set<Holding>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -164,6 +166,35 @@ namespace StockTraderBackend.Data
 
                 e.HasIndex(t => t.portfolioId); // useful since you'll query trades by portfolio often
                 e.HasIndex(t => t.ticker);      // useful for stock-specific history queries
+            });
+            modelBuilder.Entity<Holding>(e =>
+            {
+                e.ToTable("holdings");
+
+                e.HasKey(h => h.holdingId);
+
+                e.Property(h => h.holdingId)
+                    .ValueGeneratedNever();
+
+                e.Property(h => h.ticker)
+                    .IsRequired()
+                    .HasMaxLength(10);
+
+                e.Property(h => h.quantity)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,8)");
+
+                e.Property(h => h.avgBuyPrice)
+                    .IsRequired()
+                    .HasColumnType("numeric(18,2)");
+
+                e.HasOne(h => h.portfolio)
+                    .WithMany(p => p.holdings)
+                    .HasForeignKey(h => h.portfolioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(h => h.portfolioId);
+                e.HasIndex(h => h.ticker);
             });
         }
     }

@@ -37,15 +37,33 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
 
         decimal priceOfTrade = tradeRequest.quantity * price;
 
-        portfolioService.deductCash(portfolioId, priceOfTrade);
+        var portfolio = await portfolioService.getPortfolioEntityById(portfolioId, ct);
+        if (portfolio == null) throw new KeyNotFoundException($"Portfolio {portfolioId} not found.");
 
-        portfolioService.upsertHolding(
-            portfolioId,
-            new Holding(portfolioId, ticker, tradeRequest.quantity, price)
-        );
+        if (portfolio.cashBalance < priceOfTrade)
+            throw new InvalidOperationException("Insufficient funds.");
 
-        saveTrade(portfolioId, tradeRequest, price);
-        return await portfolioService.getPortfolioById(portfolioId);
+        portfolio.cashBalance -= priceOfTrade;
+
+        var existing = portfolio.holdings.FirstOrDefault(h => h.ticker == ticker);
+        if (existing != null)
+        {
+            existing.avgBuyPrice =
+                ((existing.quantity * existing.avgBuyPrice) + (tradeRequest.quantity * price))
+                / (existing.quantity + tradeRequest.quantity);
+            existing.quantity += tradeRequest.quantity;
+        }
+        else
+        {
+            portfolio.holdings.Add(new Holding(portfolioId, ticker, tradeRequest.quantity, price));
+        }
+
+        Trade trade = new Trade(portfolioId, ticker, tradeRequest.tradeType, tradeRequest.quantity, price, priceOfTrade);
+        await tradeRepository.addTrade(trade);
+
+        await portfolioService.updatePortfolio(portfolio, ct);
+
+        return PortfolioDTO.mapToPortfolioDTO(portfolio);
     }
 
     public async Task<PortfolioDTO> handleSell(Guid portfolioId, TradeRequest tradeRequest, CancellationToken ct = default)
@@ -55,18 +73,36 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
         decimal price = await stockAPIService.getPriceByTickerAsync(ticker, ct)
             ?? throw new ArgumentException("Price cannot be null. Make sure your ticker is correct.");
 
-        portfolioService.tryHandleSell(portfolioId, tradeRequest, price);
-        saveTrade(portfolioId, tradeRequest, price);
+        var portfolio = await portfolioService.getPortfolioEntityById(portfolioId, ct);
+        if (portfolio == null) throw new KeyNotFoundException($"Portfolio {portfolioId} not found.");
 
-        return await portfolioService.getPortfolioById(portfolioId);
+        var existing = portfolio.holdings.FirstOrDefault(h => h.ticker == ticker);
+        if (existing == null)
+            throw new InvalidOperationException($"Stock {ticker} not held by portfolio {portfolioId}.");
+        if (existing.quantity < tradeRequest.quantity)
+            throw new InvalidOperationException($"Insufficient shares to sell {tradeRequest.quantity} of {ticker}.");
+
+        if (existing.quantity == tradeRequest.quantity)
+            portfolio.holdings.Remove(existing);
+        else
+            existing.quantity -= tradeRequest.quantity;
+
+        portfolio.cashBalance += tradeRequest.quantity * price;
+
+        Trade trade = new Trade(portfolioId, ticker, tradeRequest.tradeType, tradeRequest.quantity, price, tradeRequest.quantity * price);
+        await tradeRepository.addTrade(trade);
+
+        await portfolioService.updatePortfolio(portfolio, ct);
+
+        return PortfolioDTO.mapToPortfolioDTO(portfolio);
     }
 
-    public void saveTrade(Guid portfolioId, TradeRequest tradeRequest, decimal sharePrice)
+    public async void saveTrade(Guid portfolioId, TradeRequest tradeRequest, decimal sharePrice)
     {
         Trade trade = new Trade(
             portfolioId, tradeRequest.ticker, tradeRequest.tradeType,
             tradeRequest.quantity, sharePrice, tradeRequest.quantity * sharePrice
         );
-        tradeRepository.addTrade(trade);
+        await tradeRepository.addTrade(trade);
     }
 }
