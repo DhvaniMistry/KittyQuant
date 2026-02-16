@@ -1,0 +1,307 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>StockTraderBackend</name>
+    </assembly>
+    <members>
+        <member name="T:StockTraderBackend.Assets.Controllers.PriceBarsController">
+            <summary>
+            Market data endpoints for retrieving historical price bars.
+            </summary>
+            <remarks>
+            Provides read-only access to historical OHLCV price data for supported symbols.
+            
+            Current limitations:
+            - Only daily timeframes are supported (tf=1d).
+            - Data is end-of-day (EOD) only; no real-time or intraday bars.
+            - All data is sourced from the local database; no live provider calls are made.
+            
+            Notes:
+            - Returned price bars are sorted in ascending chronological order (oldest → newest),
+              which is suitable for frontend charting libraries.
+            - Date filters are inclusive of the <c>from</c> date and exclusive of the <c>to</c> date.
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Assets.Controllers.PriceBarsController.#ctor(StockTraderBackend.Assets.PriceBar.Services.IPriceBarsService)">
+            <summary>
+            Initializes a new instance of the <see cref="T:StockTraderBackend.Assets.Controllers.PriceBarsController"/>.
+            </summary>
+            <param name="service">Service responsible for validating requests and retrieving price bar data.</param>
+        </member>
+        <member name="M:StockTraderBackend.Assets.Controllers.PriceBarsController.GetPriceBars(System.String,System.String,System.Nullable{System.DateOnly},System.Nullable{System.DateOnly},System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Retrieve historical price bars for a given symbol.
+            </summary>
+            <remarks>
+            Returns daily OHLCV price bars for the specified symbol.
+            
+            By default:
+            - The timeframe is daily (<c>tf=1d</c>).
+            - The most recent 365 bars are returned.
+            
+            Optional query parameters can be used to:
+            - Restrict the date range using <c>from</c> and <c>to</c>.
+            - Limit the number of returned bars.
+            
+            If the requested symbol does not exist or the timeframe is unsupported,
+            an appropriate error response is returned.
+            </remarks>
+            <param name="symbol">Ticker symbol (e.g., AAPL, MSFT).</param>
+            <param name="tf">Timeframe of the price bars. Only <c>1d</c> is supported.</param>
+            <param name="from">Optional start date (inclusive) for returned bars.</param>
+            <param name="to">Optional end date (exclusive) for returned bars.</param>
+            <param name="limit">Maximum number of bars to return (default: 365).</param>
+            <param name="ct">Cancellation token for the request.</param>
+            <returns>Historical daily price bars for the requested symbol.</returns>
+            <response code="200">Price bars retrieved successfully.</response>
+            <response code="400">Invalid request parameters or unsupported timeframe.</response>
+            <response code="404">Requested symbol was not found.</response>
+        </member>
+        <member name="T:StockTraderBackend.Migrations.InitialSchema">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.InitialSchema.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.InitialSchema.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.InitialSchema.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:StockTraderBackend.Migrations.RebuildSnapshot">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.RebuildSnapshot.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.RebuildSnapshot.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.RebuildSnapshot.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:StockTraderBackend.Migrations.AddUsersPortfoliosTrades">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.AddUsersPortfoliosTrades.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.AddUsersPortfoliosTrades.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.AddUsersPortfoliosTrades.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:StockTraderBackend.Migrations.AddHoldingsTable">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.AddHoldingsTable.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.AddHoldingsTable.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:StockTraderBackend.Migrations.AddHoldingsTable.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:StockTraderBackend.Portfolios.PortfolioController">
+            <summary>
+            Endpoints for managing user portfolios.
+            </summary>
+            <remarks>
+            Provides read and delete operations for portfolios.
+            Portfolio creation is handled automatically on user registration.
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Portfolios.PortfolioController.#ctor(StockTraderBackend.Portfolios.PortfolioService)">
+            <summary>
+            Endpoints for managing user portfolios.
+            </summary>
+            <remarks>
+            Provides read and delete operations for portfolios.
+            Portfolio creation is handled automatically on user registration.
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Portfolios.PortfolioController.GetAllPortfolios(System.Threading.CancellationToken)">
+            <summary>
+            Get all portfolios.
+            </summary>
+            <remarks>
+            Returns all portfolios currently stored. Intended for development and testing only.
+            </remarks>
+            <returns>A list of all <see cref="T:StockTraderBackend.Portfolios.PortfolioDTO"/> objects.</returns>
+            <response code="200">Returns the list of portfolios.</response>
+        </member>
+        <member name="M:StockTraderBackend.Portfolios.PortfolioController.GetPortfolioByUserId(System.Guid,System.Threading.CancellationToken)">
+            <summary>
+            Get a portfolio by user ID.
+            </summary>
+            <remarks>
+            Returns the portfolio associated with the given user, including
+            current holdings and computed holding value.
+            </remarks>
+            <param name="userId">The unique identifier of the user.</param>
+            <returns>The <see cref="T:StockTraderBackend.Portfolios.PortfolioDTO"/> for the given user.</returns>
+            <response code="200">Returns the portfolio.</response>
+            <response code="404">No portfolio found for the given user ID.</response>
+        </member>
+        <member name="M:StockTraderBackend.Portfolios.PortfolioController.DeletePortfolio(System.Guid,System.Threading.CancellationToken)">
+            <summary>
+            Delete a portfolio by portfolio ID.
+            </summary>
+            <remarks>
+            Permanently removes the portfolio and all associated holdings and trades.
+            This action cannot be undone.
+            </remarks>
+            <param name="portfolioId">The unique identifier of the portfolio to delete.</param>
+            <returns>200 OK if deleted successfully.</returns>
+            <response code="200">Portfolio deleted successfully.</response>
+            <response code="404">Portfolio not found.</response>
+        </member>
+        <member name="T:StockTraderBackend.Trades.TradeController">
+            <summary>
+            Endpoints for executing virtual trades on a portfolio.
+            </summary>
+            <remarks>
+            Handles buy and sell trade requests against a simulated portfolio.
+            No real financial transactions are performed.
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Trades.TradeController.#ctor(StockTraderBackend.Trades.TradeService)">
+            <summary>
+            Endpoints for executing virtual trades on a portfolio.
+            </summary>
+            <remarks>
+            Handles buy and sell trade requests against a simulated portfolio.
+            No real financial transactions are performed.
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Trades.TradeController.PerformTrade(StockTraderBackend.Trades.DTO.TradeRequest)">
+             <summary>
+             Execute a buy or sell trade on a portfolio.
+             </summary>
+             <remarks>
+             Validates the trade request, fetches the current price, updates the portfolio
+             cash balance and holdings, and logs the trade record.
+            
+             Returns the updated portfolio state after the trade is applied.
+             </remarks>
+             <param name="request">Trade payload containing ticker, quantity, and trade type.</param>
+             <returns>The updated <see cref="!:PortfolioDTO"/> reflecting the trade.</returns>
+             <response code="200">Trade executed successfully.</response>
+             <response code="400">Invalid trade request (e.g. insufficient funds or shares).</response>
+             <response code="404">Portfolio not found.</response>
+             <response code="500">Unexpected server error.</response>
+        </member>
+        <member name="T:StockTraderBackend.Users.Controllers.AuthController">
+            <summary>
+            Authentication endpoints for user registration and login.
+            </summary>
+            <remarks>
+            Provides basic authentication functionality for the stock trading simulator.
+            
+            NOTE:
+            - Authentication is currently handled via simple password comparison.
+            - Passwords are stored and returned in plain text (educational/demo purposes only).
+            - No token issuance (JWT) is implemented in this version.
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.AuthController.#ctor(StockTraderBackend.Users.UserRepository,StockTraderBackend.Portfolios.PortfolioService)">
+            <summary>
+            Initializes a new instance of the <see cref="T:StockTraderBackend.Users.Controllers.AuthController"/>.
+            </summary>
+            <param name="userRepository">Repository used for user storage and lookup.</param>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.AuthController.RegisterUser(StockTraderBackend.Users.HelperClasses.RegisterUserRequest)">
+            <summary>
+            Register a new user account.
+            </summary>
+            <remarks>
+            Creates a new user using the provided username, password, and email.
+            
+            This endpoint does not check for duplicate usernames or emails.
+            Passwords are not hashed in the current implementation.
+            </remarks>
+            <param name="request">Registration payload containing username, password, and email.</param>
+            <returns>The created user object.</returns>
+            <response code="201">User registered successfully.</response>
+            <response code="400">Invalid registration request.</response>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.AuthController.Login(StockTraderBackend.Users.HelperClasses.LoginRequest)">
+             <summary>
+             Authenticate a user.
+             </summary>
+             <remarks>
+             Attempts to authenticate a user using either:
+             - Email + password, or
+             - Username + password.
+            
+             If credentials are invalid or missing, returns 401 Unauthorized.
+             
+             NOTE:
+             This endpoint currently returns the full user object upon success
+             and does not generate authentication tokens.
+             </remarks>
+             <param name="request">Login request containing either email or username and a password.</param>
+             <returns>The authenticated user if credentials are valid.</returns>
+             <response code="200">Login successful.</response>
+             <response code="401">Invalid credentials or missing login identifier.</response>
+        </member>
+        <member name="T:StockTraderBackend.Users.Controllers.UserController">
+            <summary>
+            User management endpoints for the StockTraderBackend.
+            </summary>
+            <remarks>
+            Provides basic CRUD operations for users. In the current implementation, users are managed via
+            an in-memory repository (data resets when the server restarts).
+            </remarks>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.UserController.#ctor(StockTraderBackend.Users.UserRepository)">
+            <summary>
+            Creates a new <see cref="T:StockTraderBackend.Users.Controllers.UserController"/>.
+            </summary>
+            <param name="userRepository">Repository used to store and retrieve users.</param>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.UserController.Get">
+            <summary>
+            Get all users.
+            </summary>
+            <remarks>
+            Returns the full set of users currently stored by the backend.
+            Intended primarily for development/testing scenarios.
+            </remarks>
+            <returns>A list of all users.</returns>
+            <response code="200">Returns the list of users.</response>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.UserController.UpdateUser(System.Guid,StockTraderBackend.Users.User)">
+             <summary>
+             Update an existing user.
+             </summary>
+             <remarks>
+             Attempts to update the user identified by <paramref name="userId"/>.
+             If the user does not exist, returns 404.
+            
+             NOTE: This endpoint currently accepts a full <see cref="T:StockTraderBackend.Users.User"/> object in the body.
+             </remarks>
+             <param name="userId">The user's unique identifier.</param>
+             <param name="user">The updated user object.</param>
+             <returns>Ok("") if successful, or NotFound if the user does not exist.</returns>
+             <response code="200">User was updated successfully.</response>
+             <response code="404">User with the given ID was not found.</response>
+        </member>
+        <member name="M:StockTraderBackend.Users.Controllers.UserController.DeleteUser(System.Guid)">
+            <summary>
+            Delete a user.
+            </summary>
+            <remarks>
+            Deletes the user identified by <paramref name="userId"/>.
+            If the user does not exist, returns 404.
+            </remarks>
+            <param name="userId">The user's unique identifier.</param>
+            <returns>NoContent if deleted, or NotFound if the user does not exist.</returns>
+            <response code="204">User was deleted successfully.</response>
+            <response code="404">User with the given ID was not found.</response>
+        </member>
+    </members>
+</doc>
