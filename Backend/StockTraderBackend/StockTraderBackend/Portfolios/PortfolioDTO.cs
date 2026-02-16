@@ -1,4 +1,5 @@
 using StockTraderBackend.Holdings;
+using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 
@@ -13,8 +14,15 @@ public class PortfolioDTO
     public List<Holding> holdings { get; set; }
     public decimal holdingValue { get; set; }
     
-    public static PortfolioDTO mapToPortfolioDTO(Portfolio portfolio)
+    public static async Task<PortfolioDTO> mapToPortfolioDTO(Portfolio portfolio, StockAPIService stockApiService)
     {
+        decimal holdingValue = 0;
+        foreach (var h in portfolio.holdings)
+        {
+            decimal? price = await stockApiService.getPriceByTickerAsync(h.ticker);
+            holdingValue += h.quantity * (price ?? h.avgBuyPrice);
+        }
+
         return new PortfolioDTO
         {
             portfolioId = portfolio.portfolioId,
@@ -22,7 +30,7 @@ public class PortfolioDTO
             cashBalance = Math.Round(portfolio.cashBalance, 2),
             trades = portfolio.trades.ToList(),
             holdings = portfolio.holdings.ToList(),
-            holdingValue = Math.Round(portfolio.holdings.Sum(h => h.quantity * h.avgBuyPrice), 2)
+            holdingValue = Math.Round(holdingValue, 2)
         };
     }
     

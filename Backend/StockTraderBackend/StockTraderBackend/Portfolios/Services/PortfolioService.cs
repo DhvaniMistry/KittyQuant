@@ -1,26 +1,28 @@
 using StockTraderBackend.Holdings;
+using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades.DTO;
 
 namespace StockTraderBackend.Portfolios;
 
-public class PortfolioService(PortfolioRepository portfolioRepository)
+public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIService stockApiService)
 {
     public async Task<ICollection<PortfolioDTO>> getAllPortfolios(CancellationToken ct = default)
     {
         var portfolios = await portfolioRepository.getPortfolios(ct);
-        return portfolios.Select(p => PortfolioDTO.mapToPortfolioDTO(p)).ToList();
+        var dtos = await Task.WhenAll(portfolios.Select(p => PortfolioDTO.mapToPortfolioDTO(p, stockApiService)));
+        return dtos.ToList();
     }
 
     public async Task<PortfolioDTO> getPortfolioById(Guid id, CancellationToken ct = default)
     {
         var p = await portfolioRepository.getPortfolioById(id, ct);
-        return PortfolioDTO.mapToPortfolioDTO(p);
+        return await PortfolioDTO.mapToPortfolioDTO(p, stockApiService);
     }
 
     public async Task<PortfolioDTO> getPortfolioByUserId(Guid userId, CancellationToken ct = default)
     {
         var p = await portfolioRepository.getPortfolioByUserId(userId, ct);
-        return PortfolioDTO.mapToPortfolioDTO(p);
+        return await PortfolioDTO.mapToPortfolioDTO(p, stockApiService);
     }
 
     public async Task createPortfolio(Portfolio portfolio, CancellationToken ct = default)
