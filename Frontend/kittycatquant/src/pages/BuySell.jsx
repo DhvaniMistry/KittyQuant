@@ -1,17 +1,18 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import "../styles/dashboard.css";   // Using same styling as dashboard.css file
-import { getSnapshots, searchStocks, getChartCandles } from "../api/massive";
+import "../styles/dashboard.css";  
 
-// Page is a little rough but planning on coming back and cleaning up a bit before demo! 
+const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
+
 
 const money = (n) =>
   typeof n === "number"
     ? n.toLocaleString(undefined, { style: "currency", currency: "USD" })
     : "—";
 
-// Detailed price chart component
 function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
+
   if (!data || data.length < 2) {
     return (
       <div style={{ padding: "40px", textAlign: "center", color: "rgba(231,238,252,.55)" }}>
@@ -22,24 +23,42 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
 
   const width = 700;
   const height = 280;
-  const padding = { top: 20, right: 20, bottom: 40, left: 60 };
+  const padding = { top: 20, right: 20, bottom: 46, left: 60 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
 
-  const min = Math.min(...data);
-  const max = Math.max(...data);
+  const closes = data.map(d => Number(d.c)).filter(n => Number.isFinite(n));
+  const min = Math.min(...closes);
+  const max = Math.max(...closes);
   const range = max - min || 1;
 
-  const points = data
-    .map((val, i) => {
-      const x = padding.left + (i / (data.length - 1)) * chartWidth;
-      const y = padding.top + chartHeight - ((val - min) / range) * chartHeight;
-      return `${x},${y}`;
-    })
-    .join(" ");
+  const coords = data.map((d, i) => {
+    const x = padding.left + (i / (data.length - 1)) * chartWidth;
+    const y = padding.top + chartHeight - ((Number(d.c) - min) / range) * chartHeight;
+    return { i, x, y, t: d.t, c: Number(d.c) };
+  });
 
-  const firstPrice = data[0];
-  const lastPrice = data[data.length - 1];
+  const points = coords.map(p => `${p.x},${p.y}`).join(" ");
+
+  function onMove(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+
+    const clampedX = Math.max(padding.left, Math.min(width - padding.right, mouseX));
+    const ratio = (clampedX - padding.left) / chartWidth;
+    const idx = Math.round(ratio * (data.length - 1));
+
+    setHoverIdx(Math.max(0, Math.min(data.length - 1, idx)));
+  }
+
+  function onLeave() {
+    setHoverIdx(null);
+  }
+
+  const hover = hoverIdx != null ? coords[hoverIdx] : null;
+
+  const firstPrice = coords[0].c;
+  const lastPrice = coords[coords.length - 1].c;
   const priceChange = lastPrice - firstPrice;
   const isPositive = priceChange >= 0;
 
@@ -49,6 +68,13 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
     { label: "1Y", value: "1year" },
     { label: "ALL", value: "all" }
   ];
+
+  // x-axis ticks (5 ticks)
+  const tickCount = 5;
+  const xTicks = Array.from({ length: tickCount }, (_, k) => {
+    const idx = Math.round((k / (tickCount - 1)) * (coords.length - 1));
+    return coords[idx];
+  });
 
   return (
     <div>
@@ -60,24 +86,27 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
               key={period.value}
               onClick={() => onTimePeriodChange(period.value)}
               className={timePeriod === period.value ? "tab active" : "tab"}
-              style={{
-                padding: "6px 14px",
-                fontSize: 13,
-                margin: 0,
-                minWidth: "auto"
-              }}
+              style={{ padding: "6px 14px", fontSize: 13, margin: 0, minWidth: "auto" }}
             >
               {period.label}
             </button>
           ))}
         </div>
       </div>
+
       <div className={isPositive ? "pos" : "neg"} style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>
         {isPositive ? "+" : ""}
         {money(priceChange)} ({((priceChange / firstPrice) * 100).toFixed(2)}%)
       </div>
-      <svg width={width} height={height} style={{ display: "block", margin: "0 auto" }}>
-        {/* Grid lines */}
+
+      <svg
+        width={width}
+        height={height}
+        style={{ display: "block", margin: "0 auto" }}
+        onMouseMove={onMove}
+        onMouseLeave={onLeave}
+      >
+        {/* Y grid lines + labels */}
         {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
           const y = padding.top + chartHeight * (1 - ratio);
           return (
@@ -103,12 +132,48 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
           );
         })}
 
+        {/* X axis ticks + labels */}
+        {xTicks.map((p, idx) => {
+          const label = new Date(p.t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          const yAxis = padding.top + chartHeight;
+          return (
+            <g key={idx}>
+              <line
+                x1={p.x}
+                y1={yAxis}
+                x2={p.x}
+                y2={yAxis + 6}
+                stroke="rgba(255,255,255,0.14)"
+                strokeWidth="1"
+              />
+              <text
+                x={p.x}
+                y={yAxis + 20}
+                textAnchor="middle"
+                fill="rgba(231,238,252,0.45)"
+                fontSize="11"
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+
         <defs>
           <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor={isPositive ? "rgba(53,208,127,.95)" : "rgba(255,107,107,.95)"} stopOpacity="0.3" />
-            <stop offset="100%" stopColor={isPositive ? "rgba(53,208,127,.95)" : "rgba(255,107,107,.95)"} stopOpacity="0" />
+            <stop
+              offset="0%"
+              stopColor={isPositive ? "rgba(53,208,127,.95)" : "rgba(255,107,107,.95)"}
+              stopOpacity="0.3"
+            />
+            <stop
+              offset="100%"
+              stopColor={isPositive ? "rgba(53,208,127,.95)" : "rgba(255,107,107,.95)"}
+              stopOpacity="0"
+            />
           </linearGradient>
         </defs>
+
         <polygon
           points={`${padding.left},${padding.top + chartHeight} ${points} ${width - padding.right},${padding.top + chartHeight}`}
           fill="url(#chartGradient)"
@@ -122,10 +187,39 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+
+        {/* Hover crosshair */}
+        {hover && (
+          <>
+            <line
+              x1={hover.x}
+              y1={padding.top}
+              x2={hover.x}
+              y2={padding.top + chartHeight}
+              stroke="rgba(231,238,252,0.25)"
+              strokeWidth="1"
+            />
+            <circle cx={hover.x} cy={hover.y} r="5" fill="rgba(231,238,252,0.9)" />
+            <circle cx={hover.x} cy={hover.y} r="10" fill="rgba(231,238,252,0.12)" />
+          </>
+        )}
       </svg>
+
+      {/* Tooltip (simple, below chart) */}
+      {hover && (
+        <div style={{ marginTop: 8, textAlign: "center", fontSize: 12, color: "rgba(231,238,252,.75)" }}>
+          <span style={{ marginRight: 12 }}>
+            {new Date(hover.t).toLocaleDateString()}
+          </span>
+          <span style={{ fontWeight: 700 }}>
+            {money(hover.c)}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
+
 
 export default function BuySell() {
   const nav = useNavigate();
@@ -154,7 +248,6 @@ export default function BuySell() {
     searchTimeout.current = setTimeout(async () => {
       setIsSearching(true);
       try {
-        // For demo purposes, we'll use a predefined list but want to add more later 
         const mockResults = [
           { symbol: "AAPL", name: "Apple Inc." },
           { symbol: "MSFT", name: "Microsoft Corporation" },
@@ -195,13 +288,10 @@ export default function BuySell() {
     setTimePeriod("1month"); // Reset to default time period
 
     try {
-      // Fetch current price
-      const quotes = await getSnapshots([symbol]);
-      if (quotes && quotes.length > 0) {
-        setStockData(quotes[0]);
-      }
+      // Fetch current snapshot & small history (use backend)
+      await fetchSnapshotAndSetStockData(symbol);
 
-      // Fetch chart data
+      // Fetch chart data (from backend)
       await fetchChartData(symbol, "1month");
     } catch (error) {
       console.error("Error fetching stock data:", error);
@@ -210,28 +300,88 @@ export default function BuySell() {
     }
   }
 
-  // Fetch chart data based on time period
-  // Which this is not working! Come back to!!!
-  async function fetchChartData(symbol, period) {
-    try {
-      // Map period to API parameters (adjust based on actual Massive API)
-      const periodMap = {
-        "1week": { timeframe: "1hour", limit: 168 },   // 7 days * 24 hours
-        "1month": { timeframe: "1day", limit: 30 },     // 30 days
-        "1year": { timeframe: "1day", limit: 365 },     // 365 days
-        "all": { timeframe: "1week", limit: 520 }       // 10 years of weekly data
-      };
+  // helper: map period to a numeric limit for backend
+  function mapPeriodToLimit(period) {
+    return period === "1week" ? 7
+        : period === "1month" ? 30
+        : period === "1year" ? 365
+        : period === "all" ? 2000
+        : 30;
+  }
 
-      const params = periodMap[period] || periodMap["1month"];
-      const candles = await getChartCandles(symbol, params.timeframe, params.limit);
-      
-      if (candles && Array.isArray(candles)) {
-        setChartData(candles);
+  /**
+   * Fetch snapshot (latest price + change + volume) using backend bars endpoint.
+   * We request 2 bars so we can compute today's change vs previous close.
+   */
+  async function fetchSnapshotAndSetStockData(symbol) {
+    
+    try {
+      if (!symbol) return;
+
+      const url = `${API_BASE}/api/market/bars?symbol=${encodeURIComponent(symbol)}&tf=1d&limit=2`;
+      const res = await fetch(url);
+
+      if (!res.ok) {
+        console.warn("snapshot fetch failed", res.status, await res.text());
+        setStockData(null);
+        return;
       }
-    } catch (error) {
-      console.error("Error fetching chart data:", error);
+      const body = await res.json();
+      const bars = Array.isArray(body?.data) ? body.data : [];
+
+      if (!bars || bars.length === 0) {
+        setStockData(null);
+        return;
+      }
+      const sorted = [...bars].slice().sort((a, b) => new Date(a.t) - new Date(b.t));
+      const latest = sorted[sorted.length - 1];
+      const prev = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+
+      const price = Number(latest.c ?? latest.close ?? latest.Close);
+      const prevPrice = prev ? Number(prev.c ?? prev.close ?? prev.Close) : null;
+      const change = (prevPrice != null && Number.isFinite(prevPrice)) ? price - prevPrice : 0;
+      const changePct = (prevPrice != null && Number.isFinite(prevPrice) && prevPrice !== 0) ? (change / prevPrice) * 100 : 0;
+      const volume = Number(latest.v ?? latest.volume ?? latest.Volume) || null;
+
+      setStockData({
+        price,
+        change,
+        changePct,
+        volume
+      });
+    } catch (err) {
+      console.error("Error fetching snapshot:", err);
+      setStockData(null);
     }
   }
+
+
+  async function fetchChartData(symbol, period) {
+    try {
+      if (!symbol) return setChartData([]);
+
+      const limit = mapPeriodToLimit(period);
+      const url = `${API_BASE}/api/market/bars?symbol=${encodeURIComponent(symbol)}&tf=1d&limit=${limit}`;
+
+      const res = await fetch(url);
+      if (!res.ok) {
+        console.error("Failed to fetch bars", res.status, await res.text());
+        return setChartData([]);
+      }
+
+      const body = await res.json();
+      const bars = Array.isArray(body?.data) ? body.data : [];
+
+      // ensure ascending by date
+      const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
+
+      setChartData(sorted); // ✅ keep date + close
+    } catch (err) {
+      console.error("Error fetching chart data:", err);
+      setChartData([]);
+    }
+  }
+
 
   // Handle time period change
   function handleTimePeriodChange(period) {
@@ -241,20 +391,92 @@ export default function BuySell() {
     }
   }
 
-  // Mock order execution
-  function executeOrder() {
+
+  async function executeOrder() {
     if (!selectedStock || !stockData) {
       alert("Please select a stock first");
       return;
     }
 
-    const action = orderType === "buy" ? "Buy" : "Sell";
-    const amount = orderMode === "shares" ? `${shares} shares` : money(shares);
-    
-    alert(
-      `${action} order placed!\n\nStock: ${selectedStock}\nAmount: ${amount}\nPrice: ${money(stockData.price)}\n\nReminder: This is an educational platform and no real transaction occurred.`
-    );
+    const qty = Number(shares);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      alert("Enter a valid number of shares / amount.");
+      return;
+    }
+
+    let portfolioId = localStorage.getItem("kcq_portfolioId");
+    try {
+      if (!portfolioId) {
+        const pRes = await fetch(`${API_BASE}/portfolio`);
+        if (!pRes.ok) {
+          console.warn("Could not fetch portfolios", pRes.status, await pRes.text());
+        } else {
+          const portfolios = await pRes.json();
+          if (Array.isArray(portfolios) && portfolios.length > 0) {
+            portfolioId = portfolios[0].portfolioId || portfolios[0].portfolioId || portfolios[0].portfolioId; // defensive
+            if (portfolioId) localStorage.setItem("kcq_portfolioId", portfolioId);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching portfolios:", err);
+    }
+
+    if (!portfolioId) {
+      alert(
+        "No portfolio found. Create a portfolio on the backend (or set kcq_portfolioId in localStorage) before executing trades."
+      );
+      return;
+    }
+
+    const payload = {
+      portfolioId,
+      ticker: selectedStock,
+      quantity: qty,
+      tradeType: orderType === "buy" ? "BUY" : "SELL"
+    };
+
+    try {
+      const token = localStorage.getItem("kcq_token");
+      const headers = {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      };
+
+      const res = await fetch(`${API_BASE}/trade`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        let msg = `Server returned ${res.status}`;
+        try {
+          const body = await res.json();
+          msg = body?.message || body?.detail || JSON.stringify(body);
+        } catch (e) {
+          const txt = await res.text();
+          if (txt) msg = txt;
+        }
+        console.error("Trade failed:", res.status, msg);
+        alert("Trade failed: " + msg);
+        return;
+      }
+
+      let result = null;
+      try { result = await res.json(); } catch (e) { /* maybe empty body */ }
+
+      alert(`${orderType === "buy" ? "Buy" : "Sell"} order executed successfully!`);
+      console.log("Trade response:", result);
+
+
+    await fetchSnapshotAndSetStockData(selectedStock);
+    await fetchChartData(selectedStock, timePeriod);
+  } catch (err) {
+    console.error("Error executing trade:", err);
+    alert("Error executing trade. See console for details.");
   }
+}
 
   const estimatedCost = stockData && orderMode === "shares" 
     ? stockData.price * shares 
@@ -271,7 +493,7 @@ export default function BuySell() {
         <div className="sideSearch">
           <input placeholder="Search stock or name" disabled />
           <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Massive plan: delayed + rate-limited updates
+            Historical data from backend · Delayed quotes
           </div>
         </div>
 
@@ -410,13 +632,13 @@ export default function BuySell() {
                     <div className="kpiCard">
                       <div className="kpiLabel">Today's High</div>
                       <div className="kpiValue" style={{ fontSize: 28 }}>
-                        {money(stockData.price * 1.02)}
+                        {stockData.price ? money(stockData.price * 1.02) : "—"}
                       </div>
                     </div>
                     <div className="kpiCard">
                       <div className="kpiLabel">Today's Low</div>
                       <div className="kpiValue" style={{ fontSize: 28 }}>
-                        {money(stockData.price * 0.98)}
+                        {stockData.price ? money(stockData.price * 0.98) : "—"}
                       </div>
                     </div>
                     <div className="kpiCard">
@@ -436,7 +658,7 @@ export default function BuySell() {
                     onTimePeriodChange={handleTimePeriodChange}
                   />
                   <div style={{ padding: "6px 2px 2px", color: "rgba(231,238,252,.55)", fontSize: 12, textAlign: "center" }}>
-                    Historical data · Delayed quotes · Powered by Massive API
+                    Historical data · Delayed quotes · Powered by backend
                   </div>
                 </div>
 
