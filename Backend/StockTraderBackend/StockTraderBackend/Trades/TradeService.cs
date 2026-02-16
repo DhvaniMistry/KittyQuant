@@ -11,38 +11,53 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
 {
 
     // One entry point for all trade requests, just a wrapper to split into more specific behavior
-    public PortfolioDTO handleTrade(Guid portfolioId, TradeRequest tradeRequest)
+    public async Task<PortfolioDTO> handleTrade(Guid portfolioId, TradeRequest tradeRequest)
     {
+        var ticker = tradeRequest.ticker?.Trim().ToUpperInvariant();
         if (tradeRequest == null) 
             throw new ArgumentNullException();
+        if (string.IsNullOrWhiteSpace(ticker))
+            throw new ArgumentException("Ticker is required.", nameof(tradeRequest));
+        if (tradeRequest.quantity <= 0)
+            throw new ArgumentException("Quantity must be > 0.", nameof(tradeRequest));
         if (tradeRequest.tradeType == TradeType.BUY) 
-            return handleBuy(portfolioId, tradeRequest);
+            return await handleBuy(portfolioId, tradeRequest);
         if (tradeRequest.tradeType == TradeType.SELL)
-            return handleSell(portfolioId, tradeRequest);
+            return await handleSell(portfolioId, tradeRequest);
         // if we get here its a problem. idk how to handle so we will figure out later
         throw new ArgumentNullException();
     }
 
-    public PortfolioDTO handleBuy(Guid portfolioId, TradeRequest tradeRequest)
+    public async Task<PortfolioDTO> handleBuy(Guid portfolioId, TradeRequest tradeRequest, CancellationToken ct = default)
     {
+        var ticker = tradeRequest.ticker?.Trim().ToUpperInvariant();
 
-        var price = stockAPIService.getPriceByTicker(tradeRequest.ticker);
-        var priceOfTrade = tradeRequest.quantity * price;
+        decimal price = await stockAPIService.getPriceByTickerAsync(ticker, ct)
+            ?? throw new ArgumentException("Price cannot be null. Make sure your ticker is correct.");
+
+        decimal priceOfTrade = tradeRequest.quantity * price;
+
         portfolioService.deductCash(portfolioId, priceOfTrade);
-        // pass price instead of price per trade because the average for a new holding is just the purchase price
-        portfolioService.upsertHolding(portfolioId, new Holding(
-            portfolioId, tradeRequest.ticker, tradeRequest.quantity, price
-            ));
+
+        portfolioService.upsertHolding(
+            portfolioId,
+            new Holding(portfolioId, ticker, tradeRequest.quantity, price)
+        );
+
         saveTrade(portfolioId, tradeRequest, price);
         return portfolioService.getPortfolioById(portfolioId);
-    
     }
 
-    public PortfolioDTO handleSell(Guid portfolioId, TradeRequest tradeRequest)
+    public async Task<PortfolioDTO> handleSell(Guid portfolioId, TradeRequest tradeRequest, CancellationToken ct = default)
     {
-        var price = stockAPIService.getPriceByTicker(tradeRequest.ticker);
+        var ticker = tradeRequest.ticker?.Trim().ToUpperInvariant();
+
+        decimal price = await stockAPIService.getPriceByTickerAsync(ticker, ct)
+            ?? throw new ArgumentException("Price cannot be null. Make sure your ticker is correct.");
+
         portfolioService.tryHandleSell(portfolioId, tradeRequest, price);
         saveTrade(portfolioId, tradeRequest, price);
+
         return portfolioService.getPortfolioById(portfolioId);
     }
 

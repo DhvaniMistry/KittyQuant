@@ -25,19 +25,19 @@ public class TradeController(TradeService tradeService) : ControllerBase
     ///
     /// Returns the updated portfolio state after the trade is applied.
     /// </remarks>
-    /// <param name="portfolioId">The unique identifier of the portfolio to trade on.</param>
     /// <param name="request">Trade payload containing ticker, quantity, and trade type.</param>
     /// <returns>The updated <see cref="PortfolioDTO"/> reflecting the trade.</returns>
     /// <response code="200">Trade executed successfully.</response>
     /// <response code="400">Invalid trade request (e.g. insufficient funds or shares).</response>
     /// <response code="404">Portfolio not found.</response>
     /// <response code="500">Unexpected server error.</response>
-    [HttpPost("{portfolioId}")]
-    public IActionResult PerformTrade(Guid portfolioId, [FromBody] TradeRequest request)
+    [HttpPost("")]
+    public async Task<IActionResult> PerformTrade([FromBody] TradeRequest request)
     {
         try
         {
-            return Ok(tradeService.handleTrade(portfolioId, request));
+            var result = await tradeService.handleTrade(request.portfolioId, request);
+            return Ok(result);
         }
         catch (KeyNotFoundException e)
         {
@@ -47,9 +47,14 @@ public class TradeController(TradeService tradeService) : ControllerBase
         {
             return BadRequest(e.Message);
         }
+        catch (ArgumentException e)
+        {
+            return BadRequest(e.Message);
+        }
         catch (Exception e)
         {
             return StatusCode(500, e.Message);
         }
     }
+
 }

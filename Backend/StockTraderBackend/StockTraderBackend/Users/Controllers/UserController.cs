@@ -43,31 +43,7 @@ public class UserController : ControllerBase
         return _userRepository.getUsers();
     }
 
-    /// <summary>
-    /// Register a new user.
-    /// </summary>
-    /// <remarks>
-    /// Creates a new user from the provided registration payload and stores it in the repository.
-    ///
-    /// NOTE: Password handling in this implementation is for educational/demo purposes only.
-    /// In a real system, passwords should be hashed and never returned to clients.
-    /// </remarks>
-    /// <param name="request">Registration payload containing username, password, and email.</param>
-    /// <returns>The created user object.</returns>
-    /// <response code="201">User was created successfully.</response>
-    /// <response code="400">Request payload was invalid.</response>
-    [HttpPost(Name = "CreateUser")]
-    [ProducesResponseType(typeof(User), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<User> CreateUser([FromBody] RegisterUserRequest request)
-    {
-        var user = new User(request.username, request.password, request.email);
 
-        _userRepository.addUser(user);
-
-        // 201 Created + returned object
-        return Created("", user);
-    }
 
     /// <summary>
     /// Update an existing user.
