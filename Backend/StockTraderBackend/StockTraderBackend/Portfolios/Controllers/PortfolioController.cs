@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace StockTraderBackend.Portfolios;
@@ -24,9 +23,10 @@ public class PortfolioController(PortfolioService portfolioService) : Controller
     /// <returns>A list of all <see cref="PortfolioDTO"/> objects.</returns>
     /// <response code="200">Returns the list of portfolios.</response>
     [HttpGet]
-    public ICollection<PortfolioDTO> GetAllPortfolios()
+    public async Task<ActionResult<ICollection<PortfolioDTO>>> GetAllPortfolios(CancellationToken ct)
     {
-        return portfolioService.getAllPortfolios();
+        var portfolios = await portfolioService.getAllPortfolios(ct);
+        return Ok(portfolios);
     }
 
     /// <summary>
@@ -40,10 +40,22 @@ public class PortfolioController(PortfolioService portfolioService) : Controller
     /// <returns>The <see cref="PortfolioDTO"/> for the given user.</returns>
     /// <response code="200">Returns the portfolio.</response>
     /// <response code="404">No portfolio found for the given user ID.</response>
-    [HttpGet("{userId}")]
-    public PortfolioDTO GetPortfolioByUserId(Guid userId)
+    [HttpGet("{userId:guid}")]
+    public async Task<ActionResult<PortfolioDTO>> GetPortfolioByUserId(Guid userId, CancellationToken ct)
     {
-        return portfolioService.getPortfolioByUserId(userId);
+        try
+        {
+            var dto = await portfolioService.getPortfolioByUserId(userId, ct);
+            return Ok(dto);
+        }
+        catch (KeyNotFoundException e)
+        {
+            return NotFound(e.Message);
+        }
+        catch (Exception e)
+        {
+            return StatusCode(500, e.Message);
+        }
     }
 
     /// <summary>
@@ -57,13 +69,21 @@ public class PortfolioController(PortfolioService portfolioService) : Controller
     /// <returns>200 OK if deleted successfully.</returns>
     /// <response code="200">Portfolio deleted successfully.</response>
     /// <response code="404">Portfolio not found.</response>
-    [HttpDelete("{portfolioId}")]
-    public IActionResult DeletePortfolio(Guid portfolioId)
+    [HttpDelete("{portfolioId:guid}")]
+    public async Task<IActionResult> DeletePortfolio(Guid portfolioId, CancellationToken ct)
     {
-        portfolioService.deletePortfolio(portfolioId);
-        
-        return Ok();
+        try
+        {
+            await portfolioService.deletePortfolio(portfolioId, ct);
+            return Ok();
+        }
+        catch (KeyNotFoundException e)
+        {
+            return NotFound(e.Message);
+        }
+        catch (Exception e)
+        {
+            return StatusCode(500, e.Message);
+        }
     }
-    
-    
 }

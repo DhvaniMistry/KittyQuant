@@ -1,50 +1,62 @@
+using StockTraderBackend.Data;
+using Microsoft.EntityFrameworkCore;
 namespace StockTraderBackend.Portfolios;
 
 public class PortfolioRepository
 {
-    private List<Portfolio> portfolios { get; set; } = new List<Portfolio>();
+    private readonly AppDbContext _db;
 
-    public void addPortfolio(Portfolio portfolio)
+    public PortfolioRepository(AppDbContext db)
     {
-        portfolios.Add(portfolio);
+        _db = db;
     }
 
-    public Portfolio? getPortfolioById(Guid portfolioId)
+    public async Task addPortfolio(Portfolio portfolio, CancellationToken ct = default)
     {
-        return portfolios.Find(p => p.portfolioId == portfolioId);
+        _db.Portfolios.Add(portfolio);
+        await _db.SaveChangesAsync(ct);
     }
 
-    public Portfolio? getPortfolioByUserId(Guid userId)
+    public async Task<Portfolio?> getPortfolioById(Guid portfolioId, CancellationToken ct = default)
     {
-        return portfolios.Find(p => p.userId == userId);
+        return await _db.Portfolios
+            .FirstOrDefaultAsync(p => p.portfolioId == portfolioId, ct);
     }
 
-    public List<Portfolio> getPortfolios()
+    public async Task<Portfolio?> getPortfolioByUserId(Guid userId, CancellationToken ct = default)
     {
-        return portfolios;
+        return await _db.Portfolios
+            .FirstOrDefaultAsync(p => p.userId == userId, ct);
     }
 
-    public void updatePortfolio(Portfolio portfolio)
+    public async Task<List<Portfolio>> getPortfolios(CancellationToken ct = default)
     {
-        var index = portfolios.FindIndex(p => p.portfolioId == portfolio.portfolioId);
-        if (index >= 0)
-        {
-            portfolios[index] = portfolio;
-        }
+        return await _db.Portfolios
+            .ToListAsync(ct);
     }
 
-    public void deletePortfolioById(Guid portfolioId)
+    // Option A (recommended): update by attaching + marking modified
+    public async Task updatePortfolio(Portfolio portfolio, CancellationToken ct = default)
     {
-        Portfolio? old = portfolios.Find(p => p.portfolioId == portfolioId);
+        _db.Portfolios.Update(portfolio);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task deletePortfolioById(Guid portfolioId, CancellationToken ct = default)
+    {
+        var old = await _db.Portfolios
+            .FirstOrDefaultAsync(p => p.portfolioId == portfolioId, ct);
+
         if (old == null)
-        {
             throw new KeyNotFoundException($"Portfolio with id {portfolioId} not found");
-        }
-        portfolios.Remove(old);
+
+        _db.Portfolios.Remove(old);
+        await _db.SaveChangesAsync(ct);
     }
 
-    public void deletePortfolio(Portfolio portfolio)
+    public async Task deletePortfolio(Portfolio portfolio, CancellationToken ct = default)
     {
-        portfolios.Remove(portfolio);
+        _db.Portfolios.Remove(portfolio);
+        await _db.SaveChangesAsync(ct);
     }
 }

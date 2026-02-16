@@ -5,11 +5,13 @@
     using Microsoft.EntityFrameworkCore;
     using StockTraderBackend.Assets;
     using StockTraderBackend.Assets.PriceBar;
+    using StockTraderBackend.Portfolios;
 
     public class AppDbContext : DbContext
     {
         public DbSet<Symbol> Symbols => Set<Symbol>();
         public DbSet<PriceBar> PriceBars => Set<PriceBar>();
+        public DbSet<Portfolio> Portfolios => Set<Portfolio>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -54,6 +56,39 @@
                  .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasIndex(x => new { x.SymbolId, x.Ts });
+            });
+
+            modelBuilder.Entity<Portfolio>(e =>
+            {
+                e.ToTable("portfolios");
+
+                e.HasKey(p => p.portfolioId);
+
+                e.Property(p => p.portfolioId)
+                    .ValueGeneratedNever(); // you generate Guid in code
+
+                e.Property(p => p.userId).IsRequired();
+
+                e.Property(p => p.name)
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasDefaultValue("Default");
+
+                e.Property(p => p.cashBalance)
+                    .HasColumnType("numeric(18,2)")
+                    .HasDefaultValue(1000000m);
+
+                e.Property(p => p.createdAt)
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                // User 1 -> many Portfolios
+                e.HasOne(p => p.user)
+                    .WithMany() // if User has ICollection<Portfolio> portfolios, change to .WithMany(u => u.portfolios)
+                    .HasForeignKey(p => p.userId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(p => p.userId);
             });
         }
     }

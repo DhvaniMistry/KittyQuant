@@ -45,7 +45,7 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
         );
 
         saveTrade(portfolioId, tradeRequest, price);
-        return portfolioService.getPortfolioById(portfolioId);
+        return await portfolioService.getPortfolioById(portfolioId);
     }
 
     public async Task<PortfolioDTO> handleSell(Guid portfolioId, TradeRequest tradeRequest, CancellationToken ct = default)
@@ -58,7 +58,7 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
         portfolioService.tryHandleSell(portfolioId, tradeRequest, price);
         saveTrade(portfolioId, tradeRequest, price);
 
-        return portfolioService.getPortfolioById(portfolioId);
+        return await portfolioService.getPortfolioById(portfolioId);
     }
 
     public void saveTrade(Guid portfolioId, TradeRequest tradeRequest, decimal sharePrice)
