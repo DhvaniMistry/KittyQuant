@@ -44,12 +44,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 // CHANGE TO ADD SCOPED WHEN THE DB ACTUALLY EXISTS OR IT WILL BE SUPER SLOW
 builder.Services.AddSingleton<UserRepository>();
-builder.Services.AddSingleton<PortfolioRepository>();
+builder.Services.AddScoped<PortfolioRepository>();
 builder.Services.AddSingleton<TradeRepository>();
 
-builder.Services.AddSingleton<PortfolioService>();
-builder.Services.AddSingleton<StockAPIService>();
-builder.Services.AddSingleton<TradeService>();
+builder.Services.AddScoped<PortfolioService>();
+builder.Services.AddScoped<StockAPIService>();
+builder.Services.AddScoped<TradeService>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

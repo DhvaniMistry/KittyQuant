@@ -22,7 +22,7 @@ namespace StockTraderBackend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar", b =>
+            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.PriceBar", b =>
                 {
                     b.Property<int>("SymbolId")
                         .HasColumnType("integer");
@@ -96,7 +96,7 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("symbols", (string)null);
                 });
 
-            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar", b =>
+            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.PriceBar", b =>
                 {
                     b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
                         .WithMany("PriceBars")
@@ -111,9 +111,6 @@ namespace StockTraderBackend.Migrations
                 {
                     b.Navigation("PriceBars");
                 });
-            modelBuilder.Entity<StockTraderBackend.Assets.PriceBar.PriceBar>()
-                 .HasIndex(pb => new { pb.SymbolId, pb.Timeframe, pb.Ts });
-
 #pragma warning restore 612, 618
         }
     }
