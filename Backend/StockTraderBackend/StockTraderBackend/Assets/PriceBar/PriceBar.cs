@@ -1,4 +1,4 @@
-﻿namespace StockTraderBackend.Assets
+﻿namespace StockTraderBackend.Assets.PriceBar
 {
     public class PriceBar
     {

@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using StockTraderBackend.Assets.PriceBar.Services;
+using StockTraderBackend.Assets.Repositories;
 using StockTraderBackend.Data;
 using StockTraderBackend.Portfolios;
 using StockTraderBackend.StockAPI;
@@ -30,6 +32,10 @@ builder.Services.AddSwaggerGen(c =>
     var xmlPath = System.IO.Path.Combine(System.AppContext.BaseDirectory, xmlFile);
     c.IncludeXmlComments(xmlPath);
 });
+
+builder.Services.AddScoped<IPriceBarsService, PriceBarsService>();
+builder.Services.AddScoped<ISymbolsRepository, SymbolsRepository>();
+builder.Services.AddScoped<IPriceBarsRepository, PriceBarsRepository>();
 
 
 builder.WebHost.UseUrls("http://0.0.0.0:8080");
@@ -62,6 +68,8 @@ if (app.Environment.IsDevelopment())
 app.UseCors("AllowAll");
 
 app.UseAuthorization();
+
+app.UseMiddleware<StockTraderBackend.Middleware.ApiExceptionMiddleware>();
 
 app.MapControllers();
 
