@@ -404,23 +404,48 @@ export default function BuySell() {
       return;
     }
 
+    // ✅ Always use the same portfolio as Dashboard (by userId)
+    const userId = localStorage.getItem("kcq_userId");
+    if (!userId) {
+      alert("Missing userId. Please log in again.");
+      return;
+    }
+
+    const token = localStorage.getItem("kcq_token");
+    const headers = {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+
     let portfolioId = localStorage.getItem("kcq_portfolioId");
+
     try {
+      // If we don't already have a portfolioId cached, fetch THIS user's portfolio
       if (!portfolioId) {
-        const pRes = await fetch(`${API_BASE}/portfolio`);
+        const pRes = await fetch(`${API_BASE}/portfolio/${encodeURIComponent(userId)}`, { headers });
+
         if (!pRes.ok) {
-          console.warn("Could not fetch portfolios", pRes.status, await pRes.text());
-        } else {
-          const portfolios = await pRes.json();
-          if (Array.isArray(portfolios) && portfolios.length > 0) {
-            portfolioId = portfolios[0].portfolioId || portfolios[0].portfolioId || portfolios[0].portfolioId; // defensive
-            if (portfolioId) localStorage.setItem("kcq_portfolioId", portfolioId);
-          }
+          const txt = await pRes.text();
+          alert(`Could not load your portfolio (${pRes.status}): ${txt || "no body"}`);
+          return;
         }
+
+        const pDto = await pRes.json();
+        portfolioId = pDto?.portfolioId;
+
+        if (!portfolioId) {
+          alert("No portfolioId returned for this user.");
+          return;
+        }
+
+        localStorage.setItem("kcq_portfolioId", portfolioId);
       }
     } catch (err) {
-      console.error("Error fetching portfolios:", err);
+      console.error("Error loading user portfolio:", err);
+      alert("Error loading portfolio. See console.");
+      return;
     }
+
 
     if (!portfolioId) {
       alert(
@@ -433,8 +458,9 @@ export default function BuySell() {
       portfolioId,
       ticker: selectedStock,
       quantity: qty,
-      tradeType: orderType === "buy" ? "BUY" : "SELL"
+      tradeType: orderType === "buy" ? "BUY" : "SELL",
     };
+
 
     try {
       const token = localStorage.getItem("kcq_token");
