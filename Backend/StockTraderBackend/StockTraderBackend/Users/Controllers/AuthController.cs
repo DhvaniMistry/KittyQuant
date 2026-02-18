@@ -20,17 +20,17 @@ namespace StockTraderBackend.Users.Controllers;
 [Produces("application/json")]
 public class AuthController : ControllerBase
 {
-    private readonly UserRepository _userRepository;
     private readonly PortfolioService _portfolioService;
+    private readonly UserService _userService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthController"/>.
     /// </summary>
     /// <param name="userRepository">Repository used for user storage and lookup.</param>
-    public AuthController(UserRepository userRepository, PortfolioService portfolioService)
+    public AuthController(PortfolioService portfolioService, UserService userService)
     {
-        _userRepository = userRepository;
         _portfolioService = portfolioService;
+        _userService = userService;
     }
 
     /// <summary>
@@ -51,12 +51,20 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<User>> RegisterUser([FromBody] RegisterUserRequest request)
     {
-        var user = new User(request.username, request.password, request.email);
-
-        await _userRepository.addUserAsync(user);
-
-        // 201 Created + returned object
-        return Created("", user);
+        try
+        {
+            var user = await _userService.registerUser(request);
+            return Created("", user);
+            
+        }
+        catch (ArgumentException ex)
+        {
+            if (ex.Message == "email")
+                return  BadRequest("Email already in use");
+            if (ex.Message == "username")
+                return  BadRequest("Username already in use");
+            return StatusCode(400, ex.Message);
+        }
     }
 
     /// <summary>
@@ -82,26 +90,11 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<User>> Login([FromBody] LoginRequest request)
     {
-        User? u;
-
-        if (request.email != null)
-        {
-            u = await _userRepository.getUserByEmailAsync(request.email);
-        }
-        else if (request.username != null)
-        {
-            u = await _userRepository.getUserByUsernameAsync(request.username);
-        }
-        else
+        var user = await _userService.loginUser(request);
+        if (user == null)
         {
             return Unauthorized();
         }
-
-        if (u == null || u.password != request.password)
-        {
-            return Unauthorized();
-        }
-
-        return Ok(u);
+        return Ok(user);
     }
 }
