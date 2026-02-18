@@ -18,7 +18,7 @@ public class UserService
         if (await _userRepository.getUserByUsernameAsync(request.username) != null)
             throw new ArgumentException("username");
             
-        var user = new User(request.username, request.password, request.email);
+        var user = new User(request.username, BCrypt.Net.BCrypt.HashPassword(request.password), request.email);
 
         await _userRepository.addUserAsync(user);
 
@@ -38,7 +38,7 @@ public class UserService
         }
         else throw new ArgumentException("Must include username or email");
         
-        if (u != null && u.password == request.password)
+        if (u != null && BCrypt.Net.BCrypt.Verify(request.password, u.password))
         {
             return u;
         }
