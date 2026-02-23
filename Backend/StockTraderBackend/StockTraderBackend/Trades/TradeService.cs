@@ -63,7 +63,7 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
 
         await portfolioService.updatePortfolio(portfolio, ct);
 
-        return PortfolioDTO.mapToPortfolioDTO(portfolio);
+        return await PortfolioDTO.mapToPortfolioDTO(portfolio, stockAPIService);
     }
 
     public async Task<PortfolioDTO> handleSell(Guid portfolioId, TradeRequest tradeRequest, CancellationToken ct = default)
@@ -94,7 +94,7 @@ public class TradeService (TradeRepository tradeRepository, PortfolioService por
 
         await portfolioService.updatePortfolio(portfolio, ct);
 
-        return PortfolioDTO.mapToPortfolioDTO(portfolio);
+        return await PortfolioDTO.mapToPortfolioDTO(portfolio, stockAPIService);
     }
 
     public async void saveTrade(Guid portfolioId, TradeRequest tradeRequest, decimal sharePrice)
