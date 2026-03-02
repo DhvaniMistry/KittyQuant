@@ -108,12 +108,11 @@ export default function Settings() {
 
         <div className="sideNav">
           <div className="sideItem" onClick={() => nav("/dashboard")}>Portfolio</div>
-          <div className="sideItem" onClick={() => nav("/dashboard")}>Watchlist</div>
           <div className="sideItem" onClick={() => nav("/buysell")}>Buy and Sell</div>
           <div className="sideItem">Orders (soon)</div>
           <div className="sideItem">Predictions (soon)</div>
-          {/* <div className="sideItem active">Settings</div> */}
-          <div className="sideItem" onClick={() => nav("/setting")}>Settings</div>
+          <div className="sideItem active">Settings</div>
+          {/* <div className="sideItem" onClick={() => nav("/s")}>s</div> */}
         </div>
 
         <div className="sideBottom">
@@ -122,7 +121,7 @@ export default function Settings() {
       </aside>
 
       <main className="main">
-        <h2 style={{ marginTop: 0 }}>Settings</h2>
+        <h2 style={{ marginTop: 0 }}>s</h2>
 
         <div className="kpiRow" style={{ marginBottom: 20 }}>
           <div className="kpiCard">

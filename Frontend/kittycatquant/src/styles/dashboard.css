@@ -239,3 +239,46 @@
     grid-template-columns: 1fr;
   }
 }
+
+.sideSearchNote{
+  margin-top: 8px;
+  font-size: 12px;
+  color: rgba(231,238,252,.55);
+}
+
+.signedInAs{
+  padding: 10px 12px;
+  color: rgba(231,238,252,.55);
+  font-size: 12px;
+}
+
+.errorText{
+  color: salmon;
+}
+
+.btnRow{
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.chartNote{
+  padding: 6px 2px 2px;
+  color: rgba(231,238,252,.55);
+  font-size: 12px;
+}
+
+.muted{
+  opacity: .7;
+}
+
+.mutedCell{
+  color: rgba(231,238,252,.6);
+}
+
+.footerNote{
+  margin-top: 12px;
+  color: rgba(231,238,252,.55);
+  font-size: 12px;
+}

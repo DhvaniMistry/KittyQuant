@@ -4,7 +4,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import BuySell from "./pages/BuySell";
-import setting from "./pages/setting";
+import Settings from "./pages/Settings";
 import { useState } from "react";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -117,7 +117,7 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/buysell" element={<ProtectedRoute><BuySell /></ProtectedRoute>} />
-        <Route path="/setting" element={<ProtectedRoute><setting /></ProtectedRoute>} />
+        <Route path="/Settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   );

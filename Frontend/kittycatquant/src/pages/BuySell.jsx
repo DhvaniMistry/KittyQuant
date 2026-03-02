@@ -501,19 +501,18 @@ export default function BuySell() {
           <div className="sideItem" onClick={() => nav("/dashboard")}>
             Portfolio
           </div>
-          <div className="sideItem" onClick={() => nav("/dashboard")}>
-            Watchlist
-          </div>
           <div className="sideItem active">Buy and Sell</div>
           <div className="sideItem">Orders (soon)</div>
           <div className="sideItem">Predictions (soon)</div>
-          <div className="sideItem">Settings (soon)</div>
-        </div>
+          <div className="sideItem" onClick={() => nav("/Settings")}>
+            Settings
+          </div>
 
         <div className="sideBottom">
           <div className="sideItem" onClick={() => nav("/dashboard")}>
             Back to Dashboard
           </div>
+        </div>
         </div>
       </aside>
 
