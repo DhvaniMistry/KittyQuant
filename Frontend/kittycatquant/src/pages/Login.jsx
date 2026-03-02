@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import AppLogo from "../components/AppLogo";
+
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL;
 

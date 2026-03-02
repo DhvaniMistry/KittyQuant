@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart";
-import AppLogo from "../components/AppLogo";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
@@ -70,9 +68,6 @@ async function fetch2Bars(symbol, token) {
 }
 
 export default function Dashboard() {
-  const nav = useNavigate();
-
-  const identifier = localStorage.getItem("kcq_identifier") || "demo";
   const userId = localStorage.getItem("kcq_userId");
   const token = localStorage.getItem("kcq_token");
 
@@ -241,14 +236,6 @@ export default function Dashboard() {
     }
   }, [CHART_SYMBOL, token]);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem("kcq_logged_in");
-    localStorage.removeItem("kcq_identifier");
-    localStorage.removeItem("kcq_token");
-    localStorage.removeItem("kcq_userId");
-    nav("/login");
-  }, [nav]);
-
   useEffect(() => {
     refreshPortfolio();
     refreshQuotes();
@@ -296,51 +283,7 @@ export default function Dashboard() {
   }, [holdings, priceMap]);
 
   return (
-    <div className="dashShell">
-      <aside className="sidebar">
-        <div className="sidebarTop">
-          <AppLogo />
-        </div>
-
-        <div className="sideSearch">
-          <input placeholder="Search stock or name" disabled />
-          <div className="sideSearchNote">Powered by backend · daily bars</div>
-        </div>
-
-        <div className="sideNav">
-          <div
-            className={`sideItem ${tab === "portfolio" ? "active" : ""}`}
-            onClick={() => setTab("portfolio")}
-          >
-            Portfolio
-          </div>
-          <div
-            className={`sideItem ${tab === "watchlist" ? "active" : ""}`}
-            onClick={() => setTab("watchlist")}
-          >
-            Watchlist
-          </div>
-          <div className="sideItem" onClick={() => nav("/buysell")}>
-            Buy and Sell
-          </div>
-          <div className="sideItem muted">Orders (soon)</div>
-          <div className="sideItem muted">Predictions (soon)</div>
-          <div className="sideItem" onClick={() => nav("/Settings")}>
-            Settings
-          </div>
-        </div>
-
-        <div className="sideBottom">
-          <div className="sideItem" onClick={logout}>
-            Log out
-          </div>
-          <div className="signedInAs">
-            Signed in as <strong>{identifier}</strong>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main">
+    <div className="main">
         <p className="topNote">
           {error ? (
             <span className="errorText">Data error: {String(error)}</span>
@@ -488,7 +431,6 @@ export default function Dashboard() {
         <div className="footerNote">
           Auto-refresh: portfolio every 2 min · quotes every 90s · chart every 10 min.
         </div>
-      </main>
     </div>
   );
 }

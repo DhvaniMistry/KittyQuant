@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import AppLogo from "../components/AppLogo";
+import AppLogo from "./AppLogo";
 
 export default function DashboardLayout({ logout, identifier }) {
   const nav = useNavigate();

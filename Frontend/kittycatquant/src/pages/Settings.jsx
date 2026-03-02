@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
-import AppLogo from "../components/AppLogo";
+
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
@@ -100,28 +100,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="dashShell">
-      {/* Sidebar (matches your other pages) */}
-      <aside className="sidebar">
-        <div className="sidebarTop">
-  <AppLogo />
-</div>
-
-        <div className="sideNav">
-          <div className="sideItem" onClick={() => nav("/dashboard")}>Portfolio</div>
-          <div className="sideItem" onClick={() => nav("/buysell")}>Buy and Sell</div>
-          <div className="sideItem">Orders (soon)</div>
-          <div className="sideItem">Predictions (soon)</div>
-          <div className="sideItem active">Settings</div>
-          {/* <div className="sideItem" onClick={() => nav("/s")}>s</div> */}
-        </div>
-
-        <div className="sideBottom">
-          <div className="sideItem" onClick={() => nav("/dashboard")}>Back to Dashboard</div>
-        </div>
-      </aside>
-
-      <main className="main">
+    <div className="main">
         <h2 style={{ marginTop: 0 }}>s</h2>
 
         <div className="kpiRow" style={{ marginBottom: 20 }}>
@@ -229,7 +208,6 @@ export default function Settings() {
           <button className="btn" onClick={clearLocalData}>Clear local data</button>
           <button className="btn" onClick={logout}>Log out</button>
         </div>
-      </main>
     </div>
   );
 }
