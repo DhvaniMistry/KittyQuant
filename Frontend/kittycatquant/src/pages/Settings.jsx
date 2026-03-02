@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
+import AppLogo from "../components/AppLogo";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
@@ -103,8 +104,8 @@ export default function Settings() {
       {/* Sidebar (matches your other pages) */}
       <aside className="sidebar">
         <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
-        </div>
+  <AppLogo />
+</div>
 
         <div className="sideNav">
           <div className="sideItem" onClick={() => nav("/dashboard")}>Portfolio</div>

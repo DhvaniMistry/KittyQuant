@@ -1,4 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
+import AppLogo from "../components/AppLogo";
 
 export default function DashboardLayout({ logout, identifier }) {
   const nav = useNavigate();
@@ -7,7 +8,7 @@ export default function DashboardLayout({ logout, identifier }) {
     <div className="dashShell">
       <aside className="sidebar">
         <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
+          <AppLogo />
         </div>
 
         <div className="sideSearch">

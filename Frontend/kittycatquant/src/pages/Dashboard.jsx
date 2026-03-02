@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart";
+import AppLogo from "../components/AppLogo";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
@@ -298,7 +299,7 @@ export default function Dashboard() {
     <div className="dashShell">
       <aside className="sidebar">
         <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
+          <AppLogo />
         </div>
 
         <div className="sideSearch">

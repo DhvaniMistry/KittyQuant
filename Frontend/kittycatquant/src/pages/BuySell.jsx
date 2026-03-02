@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";  
+import AppLogo from "../components/AppLogo";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
 
@@ -487,8 +488,8 @@ export default function BuySell() {
       {/* Sidebar */}
       <aside className="sidebar">
         <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
-        </div>
+  <AppLogo />
+</div>
 
         <div className="sideSearch">
           <input placeholder="Search stock or name" disabled />
