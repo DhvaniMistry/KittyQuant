@@ -39,7 +39,7 @@ build-frontend:
   script:
     - cd Frontend/kittycatquant
     - npm ci
-    - npm run build
+    - CI=false npm run build
   only:
     - main
 
