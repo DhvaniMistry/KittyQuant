@@ -1,4 +1,5 @@
 using StockTraderBackend.Users.HelperClasses;
+using BCrypt.Net;
 
 namespace StockTraderBackend.Users;
 
