@@ -1,0 +1,57 @@
+stages:
+  - build
+  - test
+  - deploy
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_ROOT: "/usr/local/dotnet"
+
+# ─── BACKEND ───────────────────────────────────────────
+
+build-backend:
+  stage: build
+  tags:
+    - self-hosted
+  script:
+    - cd Backend/StockTraderBackend/StockTraderBackend
+    - /usr/local/dotnet/dotnet restore
+    - /usr/local/dotnet/dotnet build --configuration Release
+  only:
+    - main
+
+test-backend:
+  stage: test
+  tags:
+    - self-hosted
+  script:
+    - cd Backend/StockTraderBackend/StockTraderBackend
+    - /usr/local/dotnet/dotnet test --no-build --configuration Release
+  only:
+    - main
+
+# ─── FRONTEND ──────────────────────────────────────────
+
+build-frontend:
+  stage: build
+  tags:
+    - self-hosted
+  script:
+    - cd Frontend/kittycatquant
+    - npm ci
+    - npm run build
+  only:
+    - main
+
+# ─── DEPLOY ────────────────────────────────────────────
+
+deploy:
+  stage: deploy
+  tags:
+    - self-hosted
+  script:
+    - sudo systemctl restart backend.service
+    - sudo systemctl restart frontend.service
+  only:
+    - main
+  when: on_success
