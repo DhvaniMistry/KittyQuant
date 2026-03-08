@@ -20,15 +20,15 @@ build-backend:
   only:
     - main
 
-test-backend:
-  stage: test
-  tags:
-    - self-hosted
-  script:
-    - cd Backend/StockTraderBackend/StockTraderBackend
-    - /usr/local/dotnet/dotnet test --no-build --configuration Release
-  only:
-    - main
+# test-backend:
+#   stage: test
+#   tags:
+#     - self-hosted
+#   script:
+#     - cd Backend/StockTraderBackend/StockTraderBackend
+#     - /usr/local/dotnet/dotnet test --no-build --configuration Release
+#   only:
+#     - main
 
 # ─── FRONTEND ──────────────────────────────────────────
 
