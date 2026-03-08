@@ -15,7 +15,7 @@ build-backend:
     - self-hosted
   script:
     - cd Backend/StockTraderBackend/StockTraderBackend
-    - /usr/local/dotnet/dotnet restore
+    - /usr/local/dotnet/dotnet restore --no-cache
     - /usr/local/dotnet/dotnet build --configuration Release
   only:
     - main
