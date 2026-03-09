@@ -1,6 +1,7 @@
 ﻿using StockTraderBackend.Holdings;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
+using StockTraderBackend.News.Models;
 
 namespace StockTraderBackend.Data
 {
@@ -19,6 +20,8 @@ namespace StockTraderBackend.Data
         public DbSet<User> Users => Set<User>();
         public DbSet<Trade> Trades => Set<Trade>();
         public DbSet<Holding> Holdings => Set<Holding>();
+        public DbSet<Article> Articles { get; set; }
+        public DbSet<FavoriteArticle> FavoriteArticles { get; set; }
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -195,6 +198,80 @@ namespace StockTraderBackend.Data
 
                 e.HasIndex(h => h.portfolioId);
                 e.HasIndex(h => h.ticker);
+            });
+            modelBuilder.Entity<Article>(e =>
+            {
+                e.ToTable("articles");
+
+                e.HasKey(a => a.Id);
+
+                e.Property(a => a.Title)
+                    .IsRequired()
+                    .HasMaxLength(500);
+
+                e.Property(a => a.Description)
+                    .HasMaxLength(2000);
+
+                e.Property(a => a.Content)
+                    .HasMaxLength(10000);
+
+                e.Property(a => a.Url)
+                    .IsRequired()
+                    .HasMaxLength(2000);
+
+                e.Property(a => a.Image)
+                    .HasMaxLength(2000);
+
+                e.Property(a => a.PublishedAt)
+                    .HasColumnType("timestamptz");
+
+                e.Property(a => a.SourceName)
+                    .HasMaxLength(255);
+
+                e.Property(a => a.SourceUrl)
+                    .HasMaxLength(2000);
+
+                e.Property(a => a.CreatedAt)
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                // one stored article per URL
+                e.HasIndex(a => a.Url).IsUnique();
+            });
+
+            modelBuilder.Entity<FavoriteArticle>(e =>
+            {
+                e.ToTable("favorite_articles");
+
+                e.HasKey(f => f.Id);
+
+                e.Property(f => f.UserId)
+                    .IsRequired();
+
+                e.Property(f => f.ArticleId)
+                    .IsRequired();
+
+                e.Property(f => f.FavoritedAt)
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                // one user cannot favorite same article twice
+                e.HasIndex(f => new { f.UserId, f.ArticleId }).IsUnique();
+
+                e.HasIndex(f => f.UserId);
+                e.HasIndex(f => f.ArticleId);
+
+                // foreign key to users table
+                e.HasOne<User>()
+                    .WithMany()
+                    .HasForeignKey(f => f.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // foreign key to articles table
+                e.HasOne<Article>()
+                    .WithMany()
+                    .HasForeignKey(f => f.ArticleId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }
