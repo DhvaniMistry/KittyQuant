@@ -7,7 +7,8 @@ import BuySell from "./pages/BuySell";
 import Settings from "./pages/Settings";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./components/DashboardNavbar";
-
+import StockNews from "./pages/StockNews";
+import Chat from "./pages/Chat";
 
 export default function App() {
   const identifier = localStorage.getItem("kcq_identifier") || "demo";
@@ -33,7 +34,9 @@ export default function App() {
         >
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/buysell" element={<ProtectedRoute><BuySell /></ProtectedRoute>} />
-        <Route path="/Settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+        <Route path="/stockNews" element={<ProtectedRoute><StockNews /></ProtectedRoute>} />
+        <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
         </Route>
       </Routes>
     </BrowserRouter>
