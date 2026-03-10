@@ -12,8 +12,8 @@ using StockTraderBackend.Data;
 namespace StockTraderBackend.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260216040516_AddUsersPortfoliosTrades")]
-    partial class AddUsersPortfoliosTrades
+    [Migration("20260310005005_InitialReset")]
+    partial class InitialReset
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -102,27 +102,115 @@ namespace StockTraderBackend.Migrations
             modelBuilder.Entity("StockTraderBackend.Holdings.Holding", b =>
                 {
                     b.Property<Guid>("holdingId")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("avgBuyPrice")
-                        .HasColumnType("numeric");
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<Guid>("portfolioId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("quantity")
-                        .HasColumnType("numeric");
+                        .HasColumnType("numeric(18,8)");
 
                     b.Property<string>("ticker")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.HasKey("holdingId");
 
                     b.HasIndex("portfolioId");
 
-                    b.ToTable("Holding");
+                    b.HasIndex("ticker");
+
+                    b.ToTable("holdings", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.News.Models.Article", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Image")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("PublishedAt")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("SourceUrl")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.ToTable("articles", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.News.Models.FavoriteArticle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FavoritedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "ArticleId")
+                        .IsUnique();
+
+                    b.ToTable("favorite_articles", (string)null);
                 });
 
             modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
@@ -244,6 +332,21 @@ namespace StockTraderBackend.Migrations
                         .IsRequired();
 
                     b.Navigation("portfolio");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.News.Models.FavoriteArticle", b =>
+                {
+                    b.HasOne("StockTraderBackend.News.Models.Article", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StockTraderBackend.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
