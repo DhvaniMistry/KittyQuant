@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Assets.PriceBar.Services;
 using StockTraderBackend.Assets.Repositories;
 using StockTraderBackend.Data;
+using StockTraderBackend.News.Services;
 using StockTraderBackend.Portfolios;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
@@ -48,6 +49,13 @@ builder.Services.AddScoped<PortfolioService>();
 builder.Services.AddScoped<StockAPIService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<UserService>();
+
+builder.Services.AddHttpClient();
+builder.Services.AddHttpClient<GNewsService>();
+builder.Services.AddScoped<GNewsService>();
+builder.Services.AddScoped<ArticleService>();
+builder.Services.AddScoped<FavoriteArticleService>();
+
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
