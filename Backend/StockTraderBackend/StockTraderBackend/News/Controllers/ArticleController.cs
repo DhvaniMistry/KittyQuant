@@ -47,33 +47,4 @@ public class ArticlesController : ControllerBase
         var articles = await _gNewsService.GetHeadlinesAsync(category, lang, country, page, max, userId);
         return Ok(articles);
     }
-
-    [HttpPost("favorites/{articleId:guid}")]
-    public async Task<ActionResult> FavoriteArticle(Guid articleId, [FromQuery] Guid userId)
-    {
-        var success = await _favoriteArticleService.FavoriteArticleAsync(userId, articleId);
-
-        if (!success)
-            return NotFound("Article not found or already favorited.");
-
-        return Ok();
-    }
-
-    [HttpGet("favorites")]
-    public async Task<ActionResult<List<ArticleResponseDto>>> GetFavorites([FromQuery] Guid userId)
-    {
-        var favorites = await _favoriteArticleService.GetFavoritesAsync(userId);
-        return Ok(favorites);
-    }
-
-    [HttpDelete("favorites/{articleId:guid}")]
-    public async Task<ActionResult> UnfavoriteArticle(Guid articleId, [FromQuery] Guid userId)
-    {
-        var removed = await _favoriteArticleService.RemoveFavoriteAsync(userId, articleId);
-
-        if (!removed)
-            return NotFound("Favorite not found.");
-
-        return NoContent();
-    }
 }
