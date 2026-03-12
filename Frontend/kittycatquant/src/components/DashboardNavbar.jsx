@@ -1,13 +1,23 @@
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import AppLogo from "./AppLogo";
+import ChatbotDrawer from "../components/ChatbotDrawer";
 
 export default function DashboardLayout({ logout, identifier }) {
   const nav = useNavigate();
+  const location = useLocation();
+
+  // hide FAB on /chat (and any nested chat routes)
+  const path = location.pathname.toLowerCase();
+  const hideChatFab = path.startsWith("/chat");
+
+
+  const isActive = (p) => path === p.toLowerCase();
 
   return (
     <div className="dashShell">
       <aside className="sidebar">
         <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
+          <AppLogo />
         </div>
 
         <div className="sideSearch">
@@ -30,10 +40,15 @@ export default function DashboardLayout({ logout, identifier }) {
             Buy and Sell
           </div>
 
-          <div className="sideItem">Orders (soon)</div>
-          <div className="sideItem">Predictions (soon)</div>
-          {/* <div className="sideItem">Settings (soon)</div> */}
-          <div className="sideItem" onClick={() => nav("/setting")}>
+          <div className={`sideItem ${isActive("/stocknews") ? "active" : ""}`} onClick={() => nav("/stocknews")}>
+            Stock News
+          </div>
+
+          <div className={`sideItem ${isActive("/chat") ? "active" : ""}`} onClick={() => nav("/chat")}>
+            KittySayYouDo
+          </div>
+
+          <div className={`sideItem ${isActive("/settings") ? "active" : ""}`} onClick={() => nav("/settings")}>
             Settings
           </div>
         </div>
@@ -46,9 +61,11 @@ export default function DashboardLayout({ logout, identifier }) {
         </div>
       </aside>
 
-      <main className="dashContent">
+      <main className={`dashContent ${hideChatFab ? "noScroll noGutter" : ""}`}>
         <Outlet />
       </main>
+
+      {!hideChatFab && <ChatbotDrawer />}
     </div>
   );
 }

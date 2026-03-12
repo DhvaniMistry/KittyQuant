@@ -1,5 +1,4 @@
 import { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";  
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
@@ -222,7 +221,6 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
 
 
 export default function BuySell() {
-  const nav = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -483,41 +481,7 @@ export default function BuySell() {
     : shares;
 
   return (
-    <div className="dashShell">
-      {/* Sidebar */}
-      <aside className="sidebar">
-        <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
-        </div>
-
-        <div className="sideSearch">
-          <input placeholder="Search stock or name" disabled />
-          <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Historical data from backend · Delayed quotes
-          </div>
-        </div>
-
-        <div className="sideNav">
-          <div className="sideItem" onClick={() => nav("/dashboard")}>
-            Portfolio
-          </div>
-          <div className="sideItem" onClick={() => nav("/dashboard")}>
-            Watchlist
-          </div>
-          <div className="sideItem active">Buy and Sell</div>
-          <div className="sideItem">Orders (soon)</div>
-          <div className="sideItem">Predictions (soon)</div>
-          <div className="sideItem">Settings (soon)</div>
-        </div>
-
-        <div className="sideBottom">
-          <div className="sideItem" onClick={() => nav("/dashboard")}>
-            Back to Dashboard
-          </div>
-        </div>
-      </aside>
-
-      <main className="main">
+    <div className="main">
         <div style={{ marginBottom: 24, position: "relative" }}>
           <div style={{ position: "relative", maxWidth: 600 }}>
             <input
@@ -843,7 +807,6 @@ export default function BuySell() {
             </div>
           </div>
         )}
-      </main>
 
       <style>{`
         @keyframes spin {

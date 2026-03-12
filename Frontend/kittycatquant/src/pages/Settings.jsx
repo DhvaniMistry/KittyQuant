@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
 
+
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
 export default function Settings() {
@@ -99,30 +100,8 @@ export default function Settings() {
   }
 
   return (
-    <div className="dashShell">
-      {/* Sidebar (matches your other pages) */}
-      <aside className="sidebar">
-        <div className="sidebarTop">
-          <div className="logo">KittyCatQuant</div>
-        </div>
-
-        <div className="sideNav">
-          <div className="sideItem" onClick={() => nav("/dashboard")}>Portfolio</div>
-          <div className="sideItem" onClick={() => nav("/dashboard")}>Watchlist</div>
-          <div className="sideItem" onClick={() => nav("/buysell")}>Buy and Sell</div>
-          <div className="sideItem">Orders (soon)</div>
-          <div className="sideItem">Predictions (soon)</div>
-          {/* <div className="sideItem active">Settings</div> */}
-          <div className="sideItem" onClick={() => nav("/setting")}>Settings</div>
-        </div>
-
-        <div className="sideBottom">
-          <div className="sideItem" onClick={() => nav("/dashboard")}>Back to Dashboard</div>
-        </div>
-      </aside>
-
-      <main className="main">
-        <h2 style={{ marginTop: 0 }}>Settings</h2>
+    <div className="main">
+        <h2 style={{ marginTop: 0 }}>s</h2>
 
         <div className="kpiRow" style={{ marginBottom: 20 }}>
           <div className="kpiCard">
@@ -229,7 +208,6 @@ export default function Settings() {
           <button className="btn" onClick={clearLocalData}>Clear local data</button>
           <button className="btn" onClick={logout}>Log out</button>
         </div>
-      </main>
     </div>
   );
 }
