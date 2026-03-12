@@ -309,6 +309,57 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("StockTraderBackend.Watchlist.Watchlist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("watchlists", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Watchlist.WatchlistStock", b =>
+                {
+                    b.Property<Guid>("WatchlistId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SymbolId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AddedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("WatchlistId", "SymbolId");
+
+                    b.HasIndex("SymbolId");
+
+                    b.HasIndex("WatchlistId");
+
+                    b.ToTable("watchlist_stocks", (string)null);
+                });
+
             modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.PriceBar", b =>
                 {
                     b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
@@ -368,6 +419,36 @@ namespace StockTraderBackend.Migrations
                     b.Navigation("portfolio");
                 });
 
+            modelBuilder.Entity("StockTraderBackend.Watchlist.Watchlist", b =>
+                {
+                    b.HasOne("StockTraderBackend.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Watchlist.WatchlistStock", b =>
+                {
+                    b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
+                        .WithMany()
+                        .HasForeignKey("SymbolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StockTraderBackend.Watchlist.Watchlist", "Watchlist")
+                        .WithMany("Stocks")
+                        .HasForeignKey("WatchlistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Symbol");
+
+                    b.Navigation("Watchlist");
+                });
+
             modelBuilder.Entity("StockTraderBackend.Assets.Symbol", b =>
                 {
                     b.Navigation("PriceBars");
@@ -383,6 +464,11 @@ namespace StockTraderBackend.Migrations
             modelBuilder.Entity("StockTraderBackend.Users.User", b =>
                 {
                     b.Navigation("portfolios");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Watchlist.Watchlist", b =>
+                {
+                    b.Navigation("Stocks");
                 });
 #pragma warning restore 612, 618
         }

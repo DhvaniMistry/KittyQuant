@@ -8,6 +8,7 @@ using StockTraderBackend.Portfolios;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
+using StockTraderBackend.Watchlist.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +56,8 @@ builder.Services.AddHttpClient<GNewsService>();
 builder.Services.AddScoped<GNewsService>();
 builder.Services.AddScoped<ArticleService>();
 builder.Services.AddScoped<FavoriteArticleService>();
+builder.Services.AddScoped<WatchlistService>();
+builder.Services.AddScoped<WatchlistStockService>();
 
 
 builder.Services.AddControllers().AddJsonOptions(options =>
