@@ -10,7 +10,7 @@ namespace StockTraderBackend.Data
     using System.Reflection.Emit;
     using Microsoft.EntityFrameworkCore;
     using StockTraderBackend.Assets;
-    using StockTraderBackend.Assets.PriceBar;
+    using StockTraderBackend.Assets.PriceBar.Models;
     using StockTraderBackend.Portfolios;
 
     public class AppDbContext : DbContext
