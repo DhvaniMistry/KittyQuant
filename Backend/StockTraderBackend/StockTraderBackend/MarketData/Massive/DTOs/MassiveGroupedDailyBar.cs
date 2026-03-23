@@ -20,7 +20,7 @@ namespace StockTraderBackend.MarketData.Massive.DTOs
         public decimal Close { get; set; }
 
         [JsonPropertyName("v")]
-        public long Volume { get; set; }
+        public decimal Volume { get; set; }
 
         [JsonPropertyName("vw")]
         public decimal? Vwap { get; set; }

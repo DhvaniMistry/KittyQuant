@@ -1,6 +1,9 @@
 ﻿namespace StockTraderBackend.MarketData.Massive
 {
     using System.Net.Http.Json;
+    using System.Reflection;
+    using System.Text.Json;
+    using System.Text.Json.Serialization;
     using Microsoft.Extensions.Options;
     using StockTraderBackend.MarketData.Massive.DTOs;
 
@@ -13,6 +16,11 @@
 
     public sealed class MassiveMarketDataClient : IMassiveMarketDataClient
     {
+        private static readonly JsonSerializerOptions MassiveJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = false
+        };
+
         private readonly HttpClient _http;
         private readonly MassiveOptions _options;
 
@@ -35,7 +43,9 @@
             using var response = await _http.GetAsync(url, ct);
             response.EnsureSuccessStatusCode();
 
-            return await response.Content.ReadFromJsonAsync<MassiveGroupedDailyResponse>(cancellationToken: ct);
+            return await response.Content.ReadFromJsonAsync<MassiveGroupedDailyResponse>(
+                MassiveJsonOptions,
+                ct);
         }
     }
 }
