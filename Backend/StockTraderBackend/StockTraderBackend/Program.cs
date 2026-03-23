@@ -5,6 +5,7 @@ using StockTraderBackend.Assets.PriceBar.Services;
 using StockTraderBackend.Assets.Repositories;
 using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Massive;
+using StockTraderBackend.MarketData.Sync;
 using StockTraderBackend.News.Services;
 using StockTraderBackend.Portfolios;
 using StockTraderBackend.StockAPI;
@@ -70,6 +71,8 @@ builder.Services.AddHttpClient<IMassiveMarketDataClient, MassiveMarketDataClient
     var opts = sp.GetRequiredService<IOptions<MassiveOptions>>().Value;
     client.BaseAddress = new Uri(opts.BaseUrl);
 });
+builder.Services.AddHostedService<DailyGroupedSyncService>();
+builder.Services.AddScoped<DailyGroupedSyncRunner>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
