@@ -2,6 +2,7 @@
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 using StockTraderBackend.News.Models;
+using StockTraderBackend.Watchlist;
 
 namespace StockTraderBackend.Data
 {
@@ -22,6 +23,8 @@ namespace StockTraderBackend.Data
         public DbSet<Holding> Holdings => Set<Holding>();
         public DbSet<Article> Articles { get; set; }
         public DbSet<FavoriteArticle> FavoriteArticles { get; set; }
+        public DbSet<Watchlist.Watchlist> Watchlists => Set<Watchlist.Watchlist>();
+        public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -272,6 +275,56 @@ namespace StockTraderBackend.Data
                     .WithMany()
                     .HasForeignKey(f => f.ArticleId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<Watchlist.Watchlist>(e =>
+            {
+                e.ToTable("watchlists");
+
+                e.HasKey(w => w.Id);
+
+                e.Property(w => w.UserId)
+                    .IsRequired();
+
+                e.Property(w => w.Name)
+                    .IsRequired()
+                    .HasMaxLength(100);
+
+                e.Property(w => w.CreatedAt)
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                e.HasOne(w => w.User)
+                    .WithMany()
+                    .HasForeignKey(w => w.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(w => w.UserId);
+            });
+
+            modelBuilder.Entity<WatchlistStock>(e =>
+            {
+                e.ToTable("watchlist_stocks");
+
+                e.HasKey(ws => new { ws.WatchlistId, ws.SymbolId });
+
+                e.Property(ws => ws.Position)
+                    .IsRequired();
+
+                e.Property(ws => ws.AddedAt)
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                e.HasOne(ws => ws.Watchlist)
+                    .WithMany(w => w.Stocks)
+                    .HasForeignKey(ws => ws.WatchlistId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasOne(ws => ws.Symbol)
+                    .WithMany()
+                    .HasForeignKey(ws => ws.SymbolId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(ws => ws.WatchlistId);
             });
         }
     }
