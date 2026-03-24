@@ -26,7 +26,6 @@ namespace StockTraderBackend.MarketData.Sync
                 var nowEastern = TimeZoneInfo.ConvertTime(nowUtc, easternTimeZone);
 
                 var nextRunEastern = GetNextRunTime(nowEastern);
-
                 var delay = nextRunEastern.ToUniversalTime() - nowUtc;
 
                 _logger.LogInformation(
@@ -45,13 +44,20 @@ namespace StockTraderBackend.MarketData.Sync
                     var runNowUtc = DateTimeOffset.UtcNow;
                     var runNowEastern = TimeZoneInfo.ConvertTime(runNowUtc, easternTimeZone);
 
-                    if (IsWeekend(runNowEastern.DayOfWeek))
+                    // Sunday has no new previous trading day to fetch that wasn't already
+                    // available on Saturday.
+                    if (runNowEastern.DayOfWeek == DayOfWeek.Sunday)
                     {
-                        _logger.LogInformation("Skipping sync because today is a weekend.");
+                        _logger.LogInformation("Skipping sync because today is Sunday.");
                         continue;
                     }
 
-                    var tradingDate = DateOnly.FromDateTime(runNowEastern.DateTime);
+                    var tradingDate = GetPreviousTradingDay(runNowEastern.Date);
+
+                    _logger.LogInformation(
+                        "Running grouped daily sync on {RunDate} Eastern for trading date {TradingDate}",
+                        runNowEastern.Date,
+                        tradingDate);
 
                     await runner.RunForDateAsync(tradingDate, stoppingToken);
 
@@ -79,23 +85,13 @@ namespace StockTraderBackend.MarketData.Sync
                 0,
                 nowEastern.Offset);
 
-            if (IsWeekend(candidate.DayOfWeek))
+            if (nowEastern >= candidate)
             {
-                candidate = MoveToNextWeekday(candidate);
-            }
-            else if (nowEastern >= candidate)
-            {
-                candidate = MoveToNextWeekday(candidate.AddDays(1));
+                candidate = candidate.AddDays(1);
             }
 
-            return candidate;
-        }
-
-        private static DateTimeOffset MoveToNextWeekday(DateTimeOffset dateTime)
-        {
-            var candidate = dateTime;
-
-            while (IsWeekend(candidate.DayOfWeek))
+            // Skip Sunday only. Saturday is needed so Friday's data can be fetched.
+            while (candidate.DayOfWeek == DayOfWeek.Sunday)
             {
                 candidate = candidate.AddDays(1);
             }
@@ -110,8 +106,18 @@ namespace StockTraderBackend.MarketData.Sync
                 candidate.Offset);
         }
 
-        private static bool IsWeekend(DayOfWeek day) =>
-            day == DayOfWeek.Saturday || day == DayOfWeek.Sunday;
+        private static DateOnly GetPreviousTradingDay(DateTime date)
+        {
+            var candidate = DateOnly.FromDateTime(date.AddDays(-1));
+
+            while (candidate.DayOfWeek == DayOfWeek.Saturday ||
+                   candidate.DayOfWeek == DayOfWeek.Sunday)
+            {
+                candidate = candidate.AddDays(-1);
+            }
+
+            return candidate;
+        }
 
         private static string GetEasternTimeZoneId() =>
             OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York";
