@@ -210,6 +210,55 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("favorite_articles", (string)null);
                 });
 
+            modelBuilder.Entity("StockTraderBackend.PortfolioValueTracking.PortfolioSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PortfolioSnapshots");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.PortfolioValueTracking.PortfolioSnapshotHolding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PortfolioSnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("PriceAtSnapshot")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Shares")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Ticker")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioSnapshotId");
+
+                    b.ToTable("PortfolioSnapshotHoldings");
+                });
+
             modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
                 {
                     b.Property<Guid>("portfolioId")
@@ -397,6 +446,15 @@ namespace StockTraderBackend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("StockTraderBackend.PortfolioValueTracking.PortfolioSnapshotHolding", b =>
+                {
+                    b.HasOne("StockTraderBackend.PortfolioValueTracking.PortfolioSnapshot", null)
+                        .WithMany("Holdings")
+                        .HasForeignKey("PortfolioSnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
                 {
                     b.HasOne("StockTraderBackend.Users.User", "user")
@@ -452,6 +510,11 @@ namespace StockTraderBackend.Migrations
             modelBuilder.Entity("StockTraderBackend.Assets.Symbol", b =>
                 {
                     b.Navigation("PriceBars");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.PortfolioValueTracking.PortfolioSnapshot", b =>
+                {
+                    b.Navigation("Holdings");
                 });
 
             modelBuilder.Entity("StockTraderBackend.Portfolios.Portfolio", b =>
