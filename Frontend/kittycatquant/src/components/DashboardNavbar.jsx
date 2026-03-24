@@ -10,6 +10,7 @@ export default function DashboardLayout({ logout, identifier }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [learnMode, setLearnMode] = useState(false);
   const searchTimeout = useRef(null);
 
   const path = location.pathname.toLowerCase();
@@ -155,6 +156,18 @@ export default function DashboardLayout({ logout, identifier }) {
           </div>
         </div>
 
+        <div className="sideUtility">
+          <button
+            type="button"
+            className={`learnModePill ${learnMode ? "on" : ""}`}
+            onClick={() => setLearnMode((v) => !v)}
+          >
+            <span className="learnModeDot" />
+            <span className="learnModeLabel">Learn Mode</span>
+            <span className="learnModeState">{learnMode ? "On" : "Off"}</span>
+          </button>
+        </div>
+
         <div className="sideBottom">
           <div className="sideItem" onClick={logout}>Log out</div>
           <div style={{ padding: "10px 12px", color: "rgba(231,238,252,.55)", fontSize: 12 }}>
@@ -164,7 +177,7 @@ export default function DashboardLayout({ logout, identifier }) {
       </aside>
 
       <main className={`dashContent ${hideChatFab ? "noScroll noGutter" : ""}`}>
-        <Outlet context={{ searchQuery, setSearchQuery }} />
+        <Outlet context={{ searchQuery, setSearchQuery, learnMode, setLearnMode }} />
       </main>
 
       {!hideChatFab && <ChatbotDrawer />}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import "../styles/dashboard.css";
+import { useOutletContext } from "react-router-dom";
+import LearnHint from "../components/LearnHint";import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
@@ -70,6 +71,7 @@ async function fetch2Bars(symbol, token) {
 export default function Dashboard() {
   const userId = localStorage.getItem("kcq_userId");
   const token = localStorage.getItem("kcq_token");
+  const { learnMode } = useOutletContext();
 
   const [tab, setTab] = useState("portfolio");
 
@@ -310,40 +312,68 @@ export default function Dashboard() {
           </button>
         </div>
 
-        <div className="chartCard">
-          <PriceChart data={chartCloses} />
-          <div style={{ padding: "6px 2px 2px", color: "rgba(231,238,252,.55)", fontSize: 12 }}>
-            {CHART_SYMBOL} · daily closes · backend
+        <LearnHint
+          enabled={learnMode}
+          text="This chart shows the recent daily closing prices for the selected stock. It helps you see price trends over time."
+          width={300}>
+          <div className="chartCard">
+            <PriceChart data={chartCloses} />
+            <div style={{ padding: "6px 2px 2px", color: "rgba(231,238,252,.55)", fontSize: 12 }}>
+              {CHART_SYMBOL} · daily closes · backend
+            </div>
           </div>
-        </div>
+        </LearnHint>
 
         <div className="kpiRow">
-          <div className="kpiCard">
-            <div className="kpiLabel">Total value</div>
-            <div className="kpiValue">{money(totalValue)}</div>
-            <div className="kpiSub">Cash + holdings market value</div>
-          </div>
+          <LearnHint
+            enabled={learnMode}
+            text="Total value is the combined value of your cash plus the current market value of all stocks you hold.">
+            <div className="kpiCard">
+              <div className="kpiLabel">Total value</div>
+              <div className="kpiValue">{money(totalValue)}</div>
+              <div className="kpiSub">Cash + holdings market value</div>
+            </div>
+          </LearnHint>
 
-          <div className="kpiCard">
-            <div className="kpiLabel">Cash</div>
-            <div className="kpiValue">{money(cash)}</div>
-            <div className="kpiSub">Available buying power</div>
-          </div>
+          <LearnHint
+            enabled={learnMode}
+            text="Cash is your available buying power. This is how much money is currently ready to invest.">
+            <div className="kpiCard">
+              <div className="kpiLabel">Cash</div>
+              <div className="kpiValue">{money(cash)}</div>
+              <div className="kpiSub">Available buying power</div>
+            </div>
+          </LearnHint>
 
-          <div className="kpiCard">
-            <div className="kpiLabel">Holdings value</div>
-            <div className="kpiValue">{money(quotes.length ? holdingsValueLive : holdingValue)}</div>
-            <div className="kpiSub">{quotes.length ? "Based on latest quotes" : "Backend computed"}</div>
-          </div>
+          <LearnHint
+            enabled={learnMode}
+            text="Holdings value is the current market value of the stocks you own, based on either live quotes or backend calculations.">
+            <div className="kpiCard">
+              <div className="kpiLabel">Holdings value</div>
+              <div className="kpiValue">{money(quotes.length ? holdingsValueLive : holdingValue)}</div>
+              <div className="kpiSub">{quotes.length ? "Based on latest quotes" : "Backend computed"}</div>
+            </div>
+          </LearnHint>
         </div>
 
         <div className="tabs">
-          <div className={`tab ${tab === "portfolio" ? "active" : ""}`} onClick={() => setTab("portfolio")}>
-            Portfolio
-          </div>
-          <div className={`tab ${tab === "watchlist" ? "active" : ""}`} onClick={() => setTab("watchlist")}>
-            Watchlist
-          </div>
+          <LearnHint
+            enabled={learnMode}
+            text="Portfolio shows the stocks you currently own, including shares, value, daily change, and overall return."
+            width={280}>
+            <div className={`tab ${tab === "portfolio" ? "active" : ""}`} onClick={() => setTab("portfolio")}>
+              Portfolio
+            </div>
+          </LearnHint>
+
+          <LearnHint
+            enabled={learnMode}
+            text="Watchlist shows stocks you are monitoring but may not own yet."
+            width={240}>
+            <div className={`tab ${tab === "watchlist" ? "active" : ""}`} onClick={() => setTab("watchlist")}>
+              Watchlist
+            </div>
+          </LearnHint>
         </div>
 
         <div className="tableWrap">

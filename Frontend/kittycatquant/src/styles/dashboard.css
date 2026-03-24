@@ -28,8 +28,10 @@
 .dashShell .main{
   min-width: 0;
   height: 100vh;
-  overflow-y: auto;            /* scroll happens here */
+  overflow-y: auto;
+  overflow-x: visible;
   padding: 22px 28px 60px;
+  position: relative;
 }
 
 .dashContent.noScroll{
@@ -213,7 +215,9 @@
   border: 1px solid rgba(255,255,255,.08);
   border-radius: 16px;
   background: rgba(255,255,255,.03);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: visible;
+  position: relative;
 }
 
 .table2{
@@ -232,11 +236,6 @@
 .table2 th{
   color: rgba(231,238,252,.60);
   font-weight: 600;
-}
-
-/* If the table is wider than the screen, allow horizontal scroll (better UX) */
-.tableWrap{
-  overflow-x: auto;
 }
 
 /* ---------- Responsive ---------- */
@@ -325,4 +324,62 @@
   background: rgba(255,107,107,.15);
   border-color: rgba(255,107,107,.35);
   color: rgba(255,107,107,.95);
+}
+
+.sideUtility{
+  padding: 8px 10px 14px;
+}
+
+.learnModePill{
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.025);
+  color: rgba(231,238,252,.78);
+  cursor: pointer;
+  transition: all .15s ease;
+}
+
+.learnModePill:hover{
+  background: rgba(255,255,255,.045);
+  color: rgba(231,238,252,.95);
+}
+
+.learnModePill.on{
+  background: rgba(110,168,254,.10);
+  border-color: rgba(110,168,254,.22);
+  color: rgba(231,238,252,1);
+}
+
+.learnModeDot{
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(231,238,252,.35);
+  flex: 0 0 auto;
+}
+
+.learnModePill.on .learnModeDot{
+  background: rgba(53,208,127,.95);
+  box-shadow: 0 0 10px rgba(53,208,127,.35);
+}
+
+.learnModeLabel{
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.learnModeState{
+  margin-left: auto;
+  font-size: 12px;
+  color: rgba(231,238,252,.55);
+}
+
+.learnModePill.on .learnModeState{
+  color: rgba(231,238,252,.82);
 }
