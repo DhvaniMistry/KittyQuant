@@ -10,7 +10,7 @@ namespace StockTraderBackend.Data
     using System.Reflection.Emit;
     using Microsoft.EntityFrameworkCore;
     using StockTraderBackend.Assets;
-    using StockTraderBackend.Assets.PriceBar;
+    using StockTraderBackend.Assets.PriceBar.Models;
     using StockTraderBackend.Portfolios;
 
     public class AppDbContext : DbContext
@@ -62,7 +62,8 @@ namespace StockTraderBackend.Data
                 e.Property(x => x.High).HasColumnType("numeric(18,6)");
                 e.Property(x => x.Low).HasColumnType("numeric(18,6)");
                 e.Property(x => x.Close).HasColumnType("numeric(18,6)");
-
+                e.Property(p => p.Volume)
+                    .HasColumnType("numeric(20,6)");
                 e.HasOne(x => x.Symbol)
                  .WithMany(s => s.PriceBars)
                  .HasForeignKey(x => x.SymbolId)

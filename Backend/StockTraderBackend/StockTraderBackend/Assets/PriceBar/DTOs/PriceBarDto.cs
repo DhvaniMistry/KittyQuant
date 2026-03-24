@@ -6,6 +6,6 @@
         decimal H,
         decimal L,
         decimal C,
-        long V
+        decimal V
     );
 }

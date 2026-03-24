@@ -9,7 +9,7 @@
         public AssetTypes AssetType { get; set; } = AssetTypes.Stock!;
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;  
-        public List<PriceBar.PriceBar> PriceBars { get; set; } = new();
+        public List<PriceBar.Models.PriceBar> PriceBars { get; set; } = new();
     }
 
 }

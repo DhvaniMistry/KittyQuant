@@ -22,7 +22,7 @@ namespace StockTraderBackend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.PriceBar", b =>
+            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.Models.PriceBar", b =>
                 {
                     b.Property<int>("SymbolId")
                         .HasColumnType("integer");
@@ -45,8 +45,8 @@ namespace StockTraderBackend.Migrations
                     b.Property<decimal>("Open")
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<long>("Volume")
-                        .HasColumnType("bigint");
+                    b.Property<decimal>("Volume")
+                        .HasColumnType("numeric(20,6)");
 
                     b.HasKey("SymbolId", "Timeframe", "Ts");
 
@@ -360,7 +360,7 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("watchlist_stocks", (string)null);
                 });
 
-            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.PriceBar", b =>
+            modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.Models.PriceBar", b =>
                 {
                     b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
                         .WithMany("PriceBars")

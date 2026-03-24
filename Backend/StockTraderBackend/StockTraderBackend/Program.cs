@@ -1,8 +1,11 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using StockTraderBackend.Assets.PriceBar.Services;
 using StockTraderBackend.Assets.Repositories;
 using StockTraderBackend.Data;
+using StockTraderBackend.MarketData.Massive;
+using StockTraderBackend.MarketData.Sync;
 using StockTraderBackend.News.Services;
 using StockTraderBackend.Portfolios;
 using StockTraderBackend.StockAPI;
@@ -50,15 +53,26 @@ builder.Services.AddScoped<PortfolioService>();
 builder.Services.AddScoped<StockAPIService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<UserService>();
-
+//news services
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient<GNewsService>();
 builder.Services.AddScoped<GNewsService>();
 builder.Services.AddScoped<ArticleService>();
 builder.Services.AddScoped<FavoriteArticleService>();
+//watchlist services
 builder.Services.AddScoped<WatchlistService>();
 builder.Services.AddScoped<WatchlistStockService>();
 
+//massive/stock data ingenstion services
+builder.Services.Configure<MassiveOptions>(
+    builder.Configuration.GetSection(MassiveOptions.SectionName));
+builder.Services.AddHttpClient<IMassiveMarketDataClient, MassiveMarketDataClient>((sp, client) =>
+{
+    var opts = sp.GetRequiredService<IOptions<MassiveOptions>>().Value;
+    client.BaseAddress = new Uri(opts.BaseUrl);
+});
+builder.Services.AddHostedService<DailyGroupedSyncService>();
+builder.Services.AddScoped<DailyGroupedSyncRunner>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

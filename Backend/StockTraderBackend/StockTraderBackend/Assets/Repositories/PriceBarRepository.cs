@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
+using StockTraderBackend.Assets.PriceBar.Models;
 namespace StockTraderBackend.Assets.Repositories
 {
     public sealed class PriceBarsRepository : IPriceBarsRepository
@@ -14,7 +15,7 @@ namespace StockTraderBackend.Assets.Repositories
             int limit,
             CancellationToken ct)
         {
-            IQueryable<PriceBar.PriceBar> q = _db.PriceBars
+            IQueryable<PriceBar.Models.PriceBar> q = _db.PriceBars
                 .AsNoTracking()
                 .Where(pb => pb.SymbolId == symbolId && pb.Timeframe == "1d");
 
@@ -83,6 +84,49 @@ namespace StockTraderBackend.Assets.Repositories
             ).ToListAsync(ct);
 
             return result.ToDictionary(x => x.Ticker, x => x.Close);
+        }
+        public async Task UpsertBarsAsync(IEnumerable<PriceBar.Models.PriceBar> bars, CancellationToken ct = default)
+        {
+            var incoming = bars.ToList();
+            if (incoming.Count == 0)
+                return;
+
+            var symbolIds = incoming.Select(b => b.SymbolId).Distinct().ToList();
+            var timeframes = incoming.Select(b => b.Timeframe).Distinct().ToList();
+
+            var minTs = incoming.Min(b => b.Ts);
+            var maxTs = incoming.Max(b => b.Ts);
+
+            var existing = await _db.PriceBars
+                .Where(pb =>
+                    symbolIds.Contains(pb.SymbolId) &&
+                    timeframes.Contains(pb.Timeframe) &&
+                    pb.Ts >= minTs &&
+                    pb.Ts <= maxTs)
+                .ToListAsync(ct);
+
+            var existingMap = existing.ToDictionary(
+                pb => (pb.SymbolId, pb.Timeframe, pb.Ts));
+
+            foreach (var bar in incoming)
+            {
+                var key = (bar.SymbolId, bar.Timeframe, bar.Ts);
+
+                if (existingMap.TryGetValue(key, out var current))
+                {
+                    current.Open = bar.Open;
+                    current.High = bar.High;
+                    current.Low = bar.Low;
+                    current.Close = bar.Close;
+                    current.Volume = bar.Volume;
+                }
+                else
+                {
+                    _db.PriceBars.Add(bar);
+                }
+            }
+
+            await _db.SaveChangesAsync(ct);
         }
     }
 }
