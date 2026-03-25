@@ -29,14 +29,17 @@
   min-width: 0;
   height: 100vh;
   overflow-y: auto;
-  overflow-x: visible;
+  overflow-x: hidden;
   padding: 22px 28px 60px;
   position: relative;
+
+  scrollbar-width: none;      /* Firefox */
+  -ms-overflow-style: none;   /* IE/old Edge */
 }
 
-.dashContent.noScroll{
-  overflow: hidden !important;
-  padding: 0 !important;
+.dashShell .dashContent::-webkit-scrollbar,
+.dashShell .main::-webkit-scrollbar{
+  display: none;              /* Chrome, Safari */
 }
 
 .dashContent.noGutter{

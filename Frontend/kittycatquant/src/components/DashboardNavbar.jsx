@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import AppLogo from "./AppLogo";
 import ChatbotDrawer from "../components/ChatbotDrawer";
 
+const POST_BASE = process.env.POSTMAN_BASE_URL
+
 export default function DashboardLayout({ logout, identifier }) {
   const nav = useNavigate();
   const location = useLocation();
@@ -30,7 +32,7 @@ export default function DashboardLayout({ logout, identifier }) {
   searchTimeout.current = setTimeout(async () => {
     setIsSearching(true);
     try {
-      const response = await fetch("https://2f5899f3-a68c-4fb5-8816-cb036748a2d1.mock.pstmn.io/stocks");
+      const response = await fetch(`${POST_BASE}/stocks`);
       if (!response.ok) throw new Error("Failed to fetch stocks");
 
       const data = await response.json();

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import "../styles/dashboard.css";  
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
+const POST_BASE = process.env.REACT_APP_POSTMAN_BASE_URL || "";
 
 
 const money = (n) =>
@@ -250,7 +251,7 @@ export default function BuySell() {
     async function fetchPopularStocks() {
       setPopularLoading(true);
       try {
-        const res = await fetch("https://2f5899f3-a68c-4fb5-8816-cb036748a2d1.mock.pstmn.io/stocks");
+        const res = await fetch(`${POST_BASE}/stocks`);
         if (!res.ok) throw new Error("Failed to fetch popular stocks");
 
         const data = await res.json();
@@ -775,22 +776,7 @@ export default function BuySell() {
           opacity: 0.5;
           cursor: not-allowed;
         }
-        
-        /* Custom scrollbar for search results dropdown */
-        .search-results-dropdown::-webkit-scrollbar {
-          width: 8px;
-        }
-        .search-results-dropdown::-webkit-scrollbar-track {
-          background: rgba(0,0,0,.2);
-          border-radius: 0 12px 12px 0;
-        }
-        .search-results-dropdown::-webkit-scrollbar-thumb {
-          background: rgba(255,255,255,.15);
-          border-radius: 4px;
-        }
-        .search-results-dropdown::-webkit-scrollbar-thumb:hover {
-          background: rgba(255,255,255,.25);
-        }
+
       `}</style>
     </div>
   );
