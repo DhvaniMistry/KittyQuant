@@ -50,10 +50,11 @@ deploy:
   tags:
     - self-hosted
   script:
-    - sudo rsync -a --delete --exclude='appsettings.json' --exclude='bin/' --exclude='obj/' /home/gitlab-runner/builds/T5rBdHprz/0/SeniorDesignComS/2026spr/402c/ug_hf_5/ /home/ug_hf_5/
+    - sudo rsync -a --delete --exclude='appsettings.json' --exclude='bin/' --exclude='obj/' --exclude='build/' /home/gitlab-runner/builds/T5rBdHprz/0/SeniorDesignComS/2026spr/402c/ug_hf_5/ /home/ug_hf_5/
     - sudo systemctl stop backend.service
     - sleep 3
     - sudo systemctl start backend.service
+    - cd /home/ug_hf_5/Frontend/kittycatquant && CI=false npm run build
     - sudo systemctl restart frontend.service
   only:
     - main
