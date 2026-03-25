@@ -54,7 +54,7 @@ deploy:
     - sudo systemctl stop backend.service
     - sleep 3
     - sudo systemctl start backend.service
-    - cd /home/ug_hf_5/Frontend/kittycatquant && CI=false npm run build
+    - cd /home/ug_hf_5/Frontend/kittycatquant && npm ci && CI=false npm run build
     - sudo systemctl restart frontend.service
   only:
     - main
