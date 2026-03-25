@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useOutletContext } from "react-router-dom";
 import "../styles/dashboard.css";  
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
@@ -25,7 +26,7 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
   const padding = { top: 20, right: 20, bottom: 46, left: 60 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
-
+  
   const closes = data.map(d => Number(d.c)).filter(n => Number.isFinite(n));
   const min = Math.min(...closes);
   const max = Math.max(...closes);
@@ -221,9 +222,6 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
 
 
 export default function BuySell() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
   const [selectedStock, setSelectedStock] = useState(null);
   const [stockData, setStockData] = useState(null);
   const [chartData, setChartData] = useState([]);
@@ -232,56 +230,21 @@ export default function BuySell() {
   const [shares, setShares] = useState(1);
   const [orderMode, setOrderMode] = useState("shares"); 
   const [timePeriod, setTimePeriod] = useState("1month"); 
-  const searchTimeout = useRef(null);
+  const { searchQuery } = useOutletContext();
 
-  // Auto-search as user types
   useEffect(() => {
-    if (searchQuery.length < 1) {
-      setSearchResults([]);
-      return;
+    if (!searchQuery || !searchQuery.trim()) return;
+
+    const symbol = searchQuery.trim().toUpperCase();
+
+    if (symbol && symbol !== selectedStock) {
+      selectStock(symbol);
     }
-
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-
-    searchTimeout.current = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const mockResults = [
-          { symbol: "AAPL", name: "Apple Inc." },
-          { symbol: "MSFT", name: "Microsoft Corporation" },
-          { symbol: "GOOGL", name: "Alphabet Inc." },
-          { symbol: "AMZN", name: "Amazon.com Inc." },
-          { symbol: "NVDA", name: "NVIDIA Corporation" },
-          { symbol: "TSLA", name: "Tesla Inc." },
-          { symbol: "META", name: "Meta Platforms Inc." },
-          { symbol: "BRK.B", name: "Berkshire Hathaway Inc." },
-          { symbol: "JPM", name: "JPMorgan Chase & Co." },
-          { symbol: "V", name: "Visa Inc." },
-        ].filter(
-          (stock) =>
-            stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            stock.name.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-
-        setSearchResults(mockResults);
-      } catch (error) {
-        console.error("Search error:", error);
-        setSearchResults([]);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 300);
-
-    return () => {
-      if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    };
-  }, [searchQuery]);
+  }, [searchQuery, selectedStock]);
 
   // Fetch stock data when selected
   async function selectStock(symbol) {
     setSelectedStock(symbol);
-    setSearchQuery("");
-    setSearchResults([]);
     setLoading(true);
     setTimePeriod("1month"); // Reset to default time period
 
@@ -482,71 +445,6 @@ export default function BuySell() {
 
   return (
     <div className="main">
-        <div style={{ marginBottom: 24, position: "relative" }}>
-          <div style={{ position: "relative", maxWidth: 600 }}>
-            <input
-              type="text"
-              style={{
-                width: "100%",
-                padding: "14px 16px",
-                borderRadius: 12,
-                border: "1px solid rgba(255,255,255,.10)",
-                background: "rgba(0,0,0,.16)",
-                color: "rgba(231,238,252,1)",
-                fontSize: 15,
-                outline: "none"
-              }}
-              placeholder="Search stocks by symbol or company name..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={(e) => e.target.style.borderColor = "rgba(110,168,254,.55)"}
-              onBlur={(e) => e.target.style.borderColor = "rgba(255,255,255,.10)"}
-            />
-            {isSearching && (
-              <div style={{ position: "absolute", right: 16, top: "50%", transform: "translateY(-50%)", color: "rgba(231,238,252,.55)", fontSize: 13 }}>
-                Searching...
-              </div>
-            )}
-          </div>
-
-          {searchResults.length > 0 && (
-            <div 
-              className="search-results-dropdown"
-              style={{
-                position: "absolute",
-                top: "calc(100% + 8px)",
-                left: 0,
-                right: 0,
-                maxWidth: 600,
-                background: "#131729",
-                border: "1px solid rgba(255,255,255,.08)",
-                borderRadius: 12,
-                maxHeight: 300,
-                overflowY: "auto",
-                zIndex: 100,
-                boxShadow: "0 8px 24px rgba(0,0,0,.4)"
-              }}
-            >
-              {searchResults.map((result) => (
-                <div
-                  key={result.symbol}
-                  style={{
-                    padding: "12px 16px",
-                    cursor: "pointer",
-                    borderBottom: "1px solid rgba(255,255,255,.04)",
-                    background: "#131729"
-                  }}
-                  onClick={() => selectStock(result.symbol)}
-                  onMouseEnter={(e) => e.currentTarget.style.background = "rgba(255,255,255,.06)"}
-                  onMouseLeave={(e) => e.currentTarget.style.background = "#131729"}
-                >
-                  <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>{result.symbol}</div>
-                  <div style={{ fontSize: 13, color: "rgba(231,238,252,.65)" }}>{result.name}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
 
         {selectedStock && (
           <div>
