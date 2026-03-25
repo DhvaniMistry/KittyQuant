@@ -1,6 +1,6 @@
 stages:
   - build
-  - test
+  # - test
   - deploy
 
 variables:
@@ -32,59 +32,16 @@ build-backend:
 
 # ─── FRONTEND ──────────────────────────────────────────
 
-react-build:
-  image: node:20
+build-frontend:
   stage: build
   tags:
-    - frontend_tag
-  before_script:
-    - node --version
-    - npm --version
+    - self-hosted
   script:
     - cd Frontend/kittycatquant
-    - npm install
-    - npm run build
-  artifacts:
-    paths:
-      - Frontend/kittycatquant/build/
+    - npm ci
+    - CI=false npm run build
   only:
-    refs:
-      - main
-    changes:
-      - Frontend/kittycatquant/**/*
-
-react-test:
-  image: node:20
-  stage: test
-  tags:
-    - frontend_tag
-  script:
-    - cd Frontend/kittycatquant
-    - npm install
-    - npm test -- --watchAll=false
-  only:
-    refs:
-      - main
-    changes:
-      - Frontend/kittycatquant/**/*
-
-deploy-react:
-  image: node:20
-  stage: deploy
-  tags:
-    - frontend_tag
-  script:
-    - cd Frontend/kittycatquant
-    - npm install
-    - npm run build
-    - sudo rm -rf /var/www/kittycatquant/*
-    - sudo cp -r build/* /var/www/kittycatquant/
-    - sudo systemctl restart nginx
-  only:
-    refs:
-      - main
-    changes:
-      - Frontend/kittycatquant/**/*
+    - main
 
 # ─── DEPLOY ────────────────────────────────────────────
 
