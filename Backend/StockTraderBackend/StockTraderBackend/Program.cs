@@ -8,6 +8,7 @@ using StockTraderBackend.MarketData.Massive;
 using StockTraderBackend.MarketData.Sync;
 using StockTraderBackend.News.Services;
 using StockTraderBackend.Portfolios;
+using StockTraderBackend.PortfolioValueTracking;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
@@ -73,6 +74,10 @@ builder.Services.AddHttpClient<IMassiveMarketDataClient, MassiveMarketDataClient
 });
 builder.Services.AddHostedService<DailyGroupedSyncService>();
 builder.Services.AddScoped<DailyGroupedSyncRunner>();
+
+builder.Services.AddScoped<PortfolioSnapshotRepository>();
+builder.Services.AddScoped<PortfolioSnapshotRunner>();
+builder.Services.AddHostedService<PortfolioSnapshotService>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

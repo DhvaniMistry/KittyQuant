@@ -2,6 +2,7 @@
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 using StockTraderBackend.News.Models;
+using StockTraderBackend.PortfolioValueTracking;
 using StockTraderBackend.Watchlist;
 
 namespace StockTraderBackend.Data
@@ -25,6 +26,9 @@ namespace StockTraderBackend.Data
         public DbSet<FavoriteArticle> FavoriteArticles { get; set; }
         public DbSet<Watchlist.Watchlist> Watchlists => Set<Watchlist.Watchlist>();
         public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
+        
+        public DbSet<PortfolioSnapshot> PortfolioSnapshots => Set<PortfolioSnapshot>();
+        public DbSet<PortfolioSnapshotHolding> PortfolioSnapshotHoldings => Set<PortfolioSnapshotHolding>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -326,6 +330,22 @@ namespace StockTraderBackend.Data
                     .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasIndex(ws => ws.WatchlistId);
+            });
+            
+            modelBuilder.Entity<PortfolioSnapshot>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedOnAdd();
+                entity.HasMany(e => e.Holdings)
+                    .WithOne()
+                    .HasForeignKey(h => h.PortfolioSnapshotId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PortfolioSnapshotHolding>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedOnAdd();
             });
         }
     }
