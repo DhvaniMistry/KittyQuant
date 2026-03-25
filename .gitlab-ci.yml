@@ -1,6 +1,6 @@
 stages:
   - build
-  # - test
+  - test
   - deploy
 
 variables:
@@ -32,16 +32,59 @@ build-backend:
 
 # ─── FRONTEND ──────────────────────────────────────────
 
-build-frontend:
+react-build:
+  image: node:20
   stage: build
   tags:
-    - self-hosted
+    - frontend_tag
+  before_script:
+    - node --version
+    - npm --version
   script:
     - cd Frontend/kittycatquant
-    - npm ci
-    - CI=false npm run build
+    - npm install
+    - npm run build
+  artifacts:
+    paths:
+      - Frontend/kittycatquant/build/
   only:
-    - main
+    refs:
+      - main
+    changes:
+      - Frontend/kittycatquant/**/*
+
+react-test:
+  image: node:20
+  stage: test
+  tags:
+    - frontend_tag
+  script:
+    - cd Frontend/kittycatquant
+    - npm install
+    - npm test -- --watchAll=false
+  only:
+    refs:
+      - main
+    changes:
+      - Frontend/kittycatquant/**/*
+
+deploy-react:
+  image: node:20
+  stage: deploy
+  tags:
+    - frontend_tag
+  script:
+    - cd Frontend/kittycatquant
+    - npm install
+    - npm run build
+    - sudo rm -rf /var/www/kittycatquant/*
+    - sudo cp -r build/* /var/www/kittycatquant/
+    - sudo systemctl restart nginx
+  only:
+    refs:
+      - main
+    changes:
+      - Frontend/kittycatquant/**/*
 
 # ─── DEPLOY ────────────────────────────────────────────
 
@@ -50,7 +93,6 @@ deploy:
   tags:
     - self-hosted
   script:
-    - sudo rsync -a --delete --exclude='appsettings.json' /home/gitlab-runner/builds/T5rBdHprz/0/SeniorDesignComS/2026spr/402c/ug_hf_5/ /home/ug_hf_5/
     - sudo systemctl restart backend.service
     - sudo systemctl restart frontend.service
   only:
