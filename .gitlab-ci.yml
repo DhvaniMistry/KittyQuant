@@ -50,6 +50,7 @@ deploy:
   tags:
     - self-hosted
   script:
+    - sudo rsync -a --delete --exclude='appsettings.json' /home/gitlab-runner/builds/T5rBdHprz/0/SeniorDesignComS/2026spr/402c/ug_hf_5/ /home/ug_hf_5/
     - sudo systemctl restart backend.service
     - sudo systemctl restart frontend.service
   only:
