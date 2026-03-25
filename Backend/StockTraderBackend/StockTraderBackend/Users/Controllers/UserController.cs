@@ -99,4 +99,11 @@ public class UserController : ControllerBase
         _userRepository.deleteUserAsync(old);
         return NoContent();
     }
+
+    [HttpGet("/test")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult TestRoute()
+    {
+        return Ok("Test Passed");
+    }
 }
