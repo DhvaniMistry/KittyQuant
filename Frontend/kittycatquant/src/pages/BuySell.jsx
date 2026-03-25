@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useOutletContext } from "react-router-dom";
+// import { useOutletContext } from "react-router-dom";
 import "../styles/dashboard.css";  
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
@@ -230,19 +230,48 @@ export default function BuySell() {
   const [shares, setShares] = useState(1);
   const [orderMode, setOrderMode] = useState("shares"); 
   const [timePeriod, setTimePeriod] = useState("1month"); 
-  const { searchQuery } = useOutletContext();
+  // const { searchQuery } = useOutletContext();
+  const [popularStocks, setPopularStocks] = useState([]);
+  const [popularLoading, setPopularLoading] = useState(false);
 
-  useEffect(() => {
-    if (!searchQuery || !searchQuery.trim()) return;
+  // useEffect(() => {
+  //   if (!searchQuery || !searchQuery.trim()) return;
 
-    const symbol = searchQuery.trim().toUpperCase();
+  //   const symbol = searchQuery.trim().toUpperCase();
 
-    if (symbol && symbol !== selectedStock) {
-      selectStock(symbol);
-    }
-  }, [searchQuery, selectedStock]);
+  //   if (symbol && symbol !== selectedStock) {
+  //     selectStock(symbol);
+  //   }
+  // }, [searchQuery, selectedStock]);
 
   // Fetch stock data when selected
+  
+  useEffect(() => {
+    async function fetchPopularStocks() {
+      setPopularLoading(true);
+      try {
+        const res = await fetch("https://2f5899f3-a68c-4fb5-8816-cb036748a2d1.mock.pstmn.io/stocks");
+        if (!res.ok) throw new Error("Failed to fetch popular stocks");
+
+        const data = await res.json();
+
+        const mappedStocks = (data.stocks || []).map((stock) => ({
+          symbol: stock.ticker,
+          name: stock.name,
+        }));
+
+        setPopularStocks(mappedStocks);
+      } catch (error) {
+        console.error("Error fetching popular stocks:", error);
+        setPopularStocks([]);
+      } finally {
+        setPopularLoading(false);
+      }
+    }
+
+    fetchPopularStocks();
+  }, []);
+  
   async function selectStock(symbol) {
     setSelectedStock(symbol);
     setLoading(true);
@@ -680,31 +709,50 @@ export default function BuySell() {
         {/* Curent popular options but can change later */}
         {!selectedStock && (
           <div>
-            <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 16 }}>Popular Stocks</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 16 }}>
-              {[
-                { symbol: "AAPL", name: "Apple" },
-                { symbol: "MSFT", name: "Microsoft" },
-                { symbol: "GOOGL", name: "Alphabet" },
-                { symbol: "AMZN", name: "Amazon" },
-                { symbol: "NVDA", name: "NVIDIA" },
-                { symbol: "TSLA", name: "Tesla" },
-              ].map((stock) => (
-                <div
-                  key={stock.symbol}
-                  className="kpiCard"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => selectStock(stock.symbol)}
-                  onMouseEnter={(e) => e.currentTarget.style.background = "rgba(255,255,255,.06)"}
-                  onMouseLeave={(e) => e.currentTarget.style.background = "rgba(255,255,255,.03)"}
-                >
-                  <div className="kpiLabel">{stock.symbol}</div>
-                  <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{stock.name}</div>
-                </div>
-              ))}
-            </div>
+            <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 16 }}>
+              Popular Stocks
+            </h2>
+
+            {popularLoading ? (
+              <div style={{ color: "rgba(231,238,252,.65)" }}>
+                Loading popular stocks...
+              </div>
+            ) : popularStocks.length === 0 ? (
+              <div style={{ color: "rgba(231,238,252,.55)" }}>
+                No popular stocks available
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+                  gap: 16,
+                }}
+              >
+                {popularStocks.map((stock) => (
+                  <div
+                    key={stock.symbol}
+                    className="kpiCard"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => selectStock(stock.symbol)}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "rgba(255,255,255,.06)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "rgba(255,255,255,.03)";
+                    }}
+                  >
+                    <div className="kpiLabel">{stock.symbol}</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
+                      {stock.name}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
+
 
       <style>{`
         @keyframes spin {

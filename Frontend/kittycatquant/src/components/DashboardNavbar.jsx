@@ -19,47 +19,46 @@ export default function DashboardLayout({ logout, identifier }) {
   const isActive = (p) => path === p.toLowerCase();
 
   useEffect(() => {
-    if (searchQuery.trim().length < 1) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
+  if (searchQuery.trim().length < 1) {
+    setSearchResults([]);
+    setIsSearching(false);
+    return;
+  }
 
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+  if (searchTimeout.current) clearTimeout(searchTimeout.current);
 
-    searchTimeout.current = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const mockResults = [
-          { symbol: "AAPL", name: "Apple Inc." },
-          { symbol: "MSFT", name: "Microsoft Corporation" },
-          { symbol: "GOOGL", name: "Alphabet Inc." },
-          { symbol: "AMZN", name: "Amazon.com Inc." },
-          { symbol: "NVDA", name: "NVIDIA Corporation" },
-          { symbol: "TSLA", name: "Tesla Inc." },
-          { symbol: "META", name: "Meta Platforms Inc." },
-          { symbol: "BRK.B", name: "Berkshire Hathaway Inc." },
-          { symbol: "JPM", name: "JPMorgan Chase & Co." },
-          { symbol: "V", name: "Visa Inc." },
-        ].filter(
+  searchTimeout.current = setTimeout(async () => {
+    setIsSearching(true);
+    try {
+      const response = await fetch("https://2f5899f3-a68c-4fb5-8816-cb036748a2d1.mock.pstmn.io/stocks");
+      if (!response.ok) throw new Error("Failed to fetch stocks");
+
+      const data = await response.json();
+
+      const filteredResults = (data.stocks || [])
+        .filter(
           (stock) =>
-            stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            stock.ticker.toLowerCase().includes(searchQuery.toLowerCase()) ||
             stock.name.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+        )
+        .map((stock) => ({
+          symbol: stock.ticker,
+          name: stock.name,
+        }));
 
-        setSearchResults(mockResults);
-      } catch (error) {
-        console.error("Search error:", error);
-        setSearchResults([]);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 300);
+      setSearchResults(filteredResults);
+    } catch (error) {
+      console.error("Search error:", error);
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  }, 300);
 
-    return () => {
-      if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    };
-  }, [searchQuery]);
+  return () => {
+    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+  };
+}, [searchQuery]);
 
   const handleSelectStock = (symbol) => {
     setSearchQuery(symbol);
