@@ -137,6 +137,58 @@ export default function StockNews() {
     }
   }
 
+  async function fetchFavorites() {
+    try {
+      setLoading(true);
+      setErr(null);
+
+      const url = `${API_BASE}/api/articles/favorites`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.message || `Request failed (${res.status})`);
+      }
+
+      const arr = Array.isArray(data) ? data : [];
+      setArticlesRaw(arr);
+    } catch (e) {
+      console.error(e);
+      setErr(e?.message || String(e));
+      setArticlesRaw([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // async function makeFavorite() {
+  //   try {
+  //     setLoading(true);
+  //     setErr(null);
+
+  //     await axios.post(
+  //       `${API_BASE}/api/articles/favorites/${a.id}`
+  //     );
+
+  //     // const url = `${API_BASE}/api/articles/favorites`;
+  //     // const res = await fetch(url);
+  //     // const data = await res.json();
+
+  //     if (!res.ok) {
+  //       throw new Error(data?.message || `Request failed (${res.status})`);
+  //     }
+
+  //     const arr = Array.isArray(data) ? data : [];
+  //     setArticlesRaw(arr);
+  //   } catch (e) {
+  //     console.error(e);
+  //     setErr(e?.message || String(e));
+  //     setArticlesRaw([]);
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // }
+
   async function fetchSearch(query) {
     try {
       setSearching(true);
@@ -224,7 +276,7 @@ export default function StockNews() {
 
           <button
             className="btn"
-            onClick={() => setShowSavedOnly((s) => !s)}
+            onClick={fetchFavorites}
             style={{
               display: "inline-flex",
               alignItems: "center",
