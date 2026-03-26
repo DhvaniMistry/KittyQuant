@@ -1,213 +1,135 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import "../styles/dashboard.css";
+import { useMemo } from "react";
+import { useOutletContext } from "react-router-dom";
+import "../styles/settings.css";
 
+export default function Settings({ logout }) {
+  const outletContext = useOutletContext() || {};
+  const { learnMode = false, setLearnMode = () => {} } = outletContext;
 
-const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
-
-export default function Settings() {
-  const nav = useNavigate();
-
-  const identifier = localStorage.getItem("kcq_identifier") || "demo";
-  const userId = localStorage.getItem("kcq_userId") || ""; // optional: store this after login if you have it
-  const token = localStorage.getItem("kcq_token") || "";
-
-  // Watchlist stored locally (comma-separated tickers)
-  const initialWatchlist = useMemo(() => {
-    const raw = localStorage.getItem("kcq_watchlist");
-    if (!raw) return "AAPL,MSFT,NVDA";
-    return raw;
+  const user = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("kcq_user") || "{}");
+    } catch {
+      return {};
+    }
   }, []);
 
-  const [watchlistText, setWatchlistText] = useState(initialWatchlist);
-  const [status, setStatus] = useState(null); // { ok: boolean, label: string, details?: string }
-  const [loading, setLoading] = useState(false);
+  const identifier =
+    localStorage.getItem("kcq_identifier") ||
+    user.username ||
+    user.email ||
+    "Signed-in user";
 
-  function normalizeWatchlist(input) {
-    return input
-      .split(",")
-      .map((s) => s.trim().toUpperCase())
-      .filter(Boolean)
-      .filter((v, i, arr) => arr.indexOf(v) === i)
-      .join(",");
-  }
+  const email =
+    user.email ||
+    localStorage.getItem("kcq_email") ||
+    identifier;
 
-  function saveWatchlist() {
-    const norm = normalizeWatchlist(watchlistText);
-    setWatchlistText(norm);
-    localStorage.setItem("kcq_watchlist", norm);
-    setStatus({ ok: true, label: "Saved watchlist", details: norm });
-  }
+  const userId =
+    localStorage.getItem("kcq_userId") ||
+    user.userId ||
+    "Not available";
 
-  function logout() {
-    localStorage.removeItem("kcq_logged_in");
-    localStorage.removeItem("kcq_identifier");
-    localStorage.removeItem("kcq_token");
-    localStorage.removeItem("kcq_userId");
-    nav("/login");
-  }
-
-  function clearLocalData() {
-    const keep = ["kcq_logged_in", "kcq_identifier", "kcq_token", "kcq_userId"];
-    const snapshot = {};
-    keep.forEach((k) => (snapshot[k] = localStorage.getItem(k)));
-
-    localStorage.clear();
-
-    keep.forEach((k) => {
-      if (snapshot[k] != null) localStorage.setItem(k, snapshot[k]);
-    });
-
-    setStatus({ ok: true, label: "Cleared local app data", details: "Kept login keys only." });
-  }
-
-  async function testEndpoint(path, opts) {
-    if (!API_BASE) {
-      setStatus({
-        ok: false,
-        label: "API base URL is not set",
-        details: "Set REACT_APP_API_BASE_URL in your .env (and restart frontend).",
-      });
+  function handleLogout() {
+    if (typeof logout === "function") {
+      logout();
       return;
     }
 
-    setLoading(true);
-    setStatus(null);
+    localStorage.removeItem("kcq_token");
+    localStorage.removeItem("kcq_user");
+    localStorage.removeItem("kcq_userId");
+    localStorage.removeItem("kcq_identifier");
+    window.location.href = "/";
+  }
+
+  async function handleDeleteAccount() {
+    if (!userId || userId === "Not available") {
+      alert("No user ID found.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete your account? This cannot be undone."
+    );
+
+    if (!confirmed) return;
+
     try {
-      const res = await fetch(`${API_BASE}${path}`, {
-        method: "GET",
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(opts?.headers || {}),
-        },
+      const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
+      const res = await fetch(`${API_BASE}/users/${userId}`, {
+        method: "DELETE",
       });
 
-      const text = await res.text(); // show raw body even if not JSON
-      setStatus({
-        ok: res.ok,
-        label: `${path} → ${res.status}`,
-        details: text || "(empty body)",
-      });
-    } catch (e) {
-      setStatus({
-        ok: false,
-        label: `${path} → network error`,
-        details: String(e?.message || e),
-      });
-    } finally {
-      setLoading(false);
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(`Failed to delete account: ${res.status} - ${errorText}`);
+      }
+
+      alert("Account deleted successfully.");
+      handleLogout();
+    } catch (err) {
+      console.error(err);
+      alert(err.message || "Could not delete account.");
     }
   }
 
   return (
-    <div className="main">
-        <h2 style={{ marginTop: 0 }}>s</h2>
+    <div className="settingsPage">
+      <div className="settingsHeader">
+        <h1>Settings</h1>
+        <p>Manage your account, security, and preferences.</p>
+      </div>
 
-        <div className="kpiRow" style={{ marginBottom: 20 }}>
-          <div className="kpiCard">
-            <div className="kpiLabel">Signed in as</div>
-            <div className="kpiValue" style={{ fontSize: 22 }}>{identifier}</div>
-            <div className="kpiSub">localStorage: kcq_identifier</div>
+      <div className="settingsGrid">
+        <div className="settingsCard">
+          <h2>Account Details</h2>
+
+          <div className="settingsRow">
+            <span className="label">Username</span>
+            <span className="value">{identifier}</span>
           </div>
 
-          <div className="kpiCard">
-            <div className="kpiLabel">API Base URL</div>
-            <div className="kpiValue" style={{ fontSize: 14, wordBreak: "break-all" }}>
-              {API_BASE || "— (not set)"}
-            </div>
-            <div className="kpiSub">REACT_APP_API_BASE_URL</div>
+          <div className="settingsRow">
+            <span className="label">Email</span>
+            <span className="value">{email}</span>
           </div>
 
-          <div className="kpiCard">
-            <div className="kpiLabel">User ID</div>
-            <div className="kpiValue" style={{ fontSize: 14, wordBreak: "break-all" }}>
-              {userId || "— (not stored)"}
-            </div>
-            <div className="kpiSub">Optional: store after login</div>
-          </div>
-        </div>
-
-        <div className="chartCard" style={{ padding: 16, marginBottom: 16 }}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>Watchlist defaults</div>
-          <div style={{ color: "rgba(231,238,252,.65)", fontSize: 12, marginBottom: 10 }}>
-            Comma-separated tickers (saved locally). Example: AAPL,MSFT,NVDA
-          </div>
-          <input
-            value={watchlistText}
-            onChange={(e) => setWatchlistText(e.target.value)}
-            style={{
-              width: "100%",
-              padding: "12px 14px",
-              borderRadius: 10,
-              border: "1px solid rgba(255,255,255,.10)",
-              background: "rgba(0,0,0,.16)",
-              color: "rgba(231,238,252,1)",
-              fontSize: 14,
-              outline: "none",
-              marginBottom: 10,
-            }}
-          />
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button className="btn" onClick={saveWatchlist}>Save watchlist</button>
-            <button className="btn" onClick={() => setWatchlistText("AAPL,MSFT,NVDA")}>Reset to default</button>
+          <div className="settingsRow">
+            <span className="label">User ID</span>
+            <span className="value muted">{userId}</span>
           </div>
         </div>
 
-        <div className="chartCard" style={{ padding: 16, marginBottom: 16 }}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>Backend checks</div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button className="btn" disabled={loading} onClick={() => testEndpoint("/users")}>
-              {loading ? "Testing…" : "Test GET /users"}
-            </button>
-            <button className="btn" disabled={loading} onClick={() => testEndpoint("/portfolio")}>
-              {loading ? "Testing…" : "Test GET /portfolio"}
-            </button>
+        <div className="settingsCard">
+          <h2>Preferences</h2>
+
+          <div className="settingsRow">
+            <span className="label">Learn Mode</span>
             <button
-              className="btn"
-              disabled={loading || !userId}
-              onClick={() => testEndpoint(`/portfolio/${userId}`)}
-              title={!userId ? "Store kcq_userId to enable" : ""}
+              className={`toggleBtn ${learnMode ? "on" : ""}`}
+              onClick={() => setLearnMode((prev) => !prev)}
+              type="button"
             >
-              {loading ? "Testing…" : "Test GET /portfolio/{userId}"}
+              {learnMode ? "On" : "Off"}
             </button>
           </div>
-
-          {status && (
-            <div style={{ marginTop: 12 }}>
-              <div
-                style={{
-                  fontWeight: 800,
-                  color: status.ok ? "rgba(53,208,127,.95)" : "salmon",
-                  marginBottom: 6,
-                }}
-              >
-                {status.label}
-              </div>
-              <pre
-                style={{
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-word",
-                  background: "rgba(0,0,0,.18)",
-                  border: "1px solid rgba(255,255,255,.10)",
-                  borderRadius: 10,
-                  padding: 12,
-                  color: "rgba(231,238,252,.85)",
-                  fontSize: 12,
-                  margin: 0,
-                  maxHeight: 260,
-                  overflow: "auto",
-                }}
-              >
-                {status.details}
-              </pre>
-            </div>
-          )}
         </div>
 
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button className="btn" onClick={clearLocalData}>Clear local data</button>
-          <button className="btn" onClick={logout}>Log out</button>
+        <div className="settingsCard">
+          <h2>Security</h2>
+
+          <div className="settingsActions">
+            <button className="secondaryBtn" type="button" onClick={handleLogout}>
+              Log Out
+            </button>
+
+            <button className="dangerBtn" type="button" onClick={handleDeleteAccount}>
+              Delete Account
+            </button>
+          </div>
         </div>
+      </div>
     </div>
   );
 }
