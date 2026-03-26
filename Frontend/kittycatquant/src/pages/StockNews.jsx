@@ -1,16 +1,17 @@
 // src/pages/StockNews.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import "../styles/dashboard.css";
 
-const API_KEY = process.env.REACT_APP_GNEWS_KEY; // put in .env
 const LS_KEY = "kcq_saved_news_ids";
+const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
+const userId = localStorage.getItem("kcq_userId") || ""; 
 
 function HeartIcon({ filled = false, size = 18 }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill={filled ? "currentColor" : "none"}
       xmlns="http://www.w3.org/2000/svg"
       style={{ display: "block" }}
@@ -25,10 +26,25 @@ function HeartIcon({ filled = false, size = 18 }) {
   );
 }
 
-function normalizeGNewsArticle(a, idx) {
-  // GNews returns: title, description, content (truncated on free plan), url, image, publishedAt, source{name,url}
-  const id = a?.url || `gnews_${idx}`;
-  const source = a?.source?.name || "GNews";
+function SearchIcon({ size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 26 26"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ display: "block", flexShrink: 0 }}
+    >
+      <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M16.5 16.5L21 21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function normalizeArticle(a, idx) {
+  const id = a?.id || `article_${idx}`;
+  const source = a?.sourceName || "Unknown";
   const title = a?.title || "Untitled";
   const image = a?.image || "";
   const url = a?.url || "";
@@ -41,19 +57,27 @@ function normalizeGNewsArticle(a, idx) {
     image,
     url,
     time: publishedAt ? publishedAt.toLocaleString() : "",
-    // Prefer content, fall back to description
     content: a?.content || a?.description || "",
     description: a?.description || "",
+    favorited: a?.favorited || false,
   };
 }
 
 export default function StockNews() {
   const [expandedId, setExpandedId] = useState(null);
   const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
 
   const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [err, setErr] = useState(null);
   const [articlesRaw, setArticlesRaw] = useState([]);
+
+  // const [savedIds, setSavedIds] = useState([]);
+  const pendingFavorites = useRef(new Set());
+  
+  const searchTimeoutRef = useRef(null);
 
   // saved ids persisted
   const [savedIds, setSavedIds] = useState(() => {
@@ -73,7 +97,7 @@ export default function StockNews() {
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
   const articles = useMemo(() => {
-    const normalized = (articlesRaw || []).map(normalizeGNewsArticle);
+    const normalized = (articlesRaw || []).map(normalizeArticle);
     if (!showSavedOnly) return normalized;
     return normalized.filter((a) => savedSet.has(a.id));
   }, [articlesRaw, showSavedOnly, savedSet]);
@@ -89,39 +113,20 @@ export default function StockNews() {
     });
   }
 
-  async function fetchBusinessNews() {
+  async function fetchHeadlines() {
     try {
       setLoading(true);
       setErr(null);
 
-      if (!API_KEY) {
-        // still render page, but show a helpful error
-        setArticlesRaw([]);
-        setErr(
-          "Missing REACT_APP_GNEWS_KEY. Add it to your .env (REACT_APP_GNEWS_KEY=...) and restart the dev server."
-        );
-        return;
-      }
-
-      // Business headlines; add q= to bias toward stocks/markets if you want
-      const url =
-        `https://gnews.io/api/v4/top-headlines?` +
-        `category=business&lang=en&country=us&max=10&` +
-        `q=stock%20OR%20market%20OR%20earnings&` +
-        `apikey=${encodeURIComponent(API_KEY)}`;
-
+      const url = `${API_BASE}/api/articles/headlines?lang=en&country=us&page=1&max=10`;
       const res = await fetch(url);
       const data = await res.json();
 
       if (!res.ok) {
-        const msg =
-          data?.errors?.[0] ||
-          data?.message ||
-          `GNews request failed (${res.status})`;
-        throw new Error(msg);
+        throw new Error(data?.message || `Request failed (${res.status})`);
       }
 
-      const arr = Array.isArray(data?.articles) ? data.articles : [];
+      const arr = Array.isArray(data) ? data : [];
       setArticlesRaw(arr);
     } catch (e) {
       console.error(e);
@@ -132,12 +137,63 @@ export default function StockNews() {
     }
   }
 
+  async function fetchSearch(query) {
+    try {
+      setSearching(true);
+      setErr(null);
+
+      const url = `${API_BASE}/api/articles/search?q=${encodeURIComponent(query)}&lang=en&country=us&page=1&max=10`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.message || `Request failed (${res.status})`);
+      }
+
+      const arr = Array.isArray(data) ? data : [];
+      setArticlesRaw(arr);
+    } catch (e) {
+      console.error(e);
+      setErr(e?.message || String(e));
+      setArticlesRaw([]);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function handleSearchChange(e) {
+    const val = e.target.value;
+    setSearchInput(val);
+
+    clearTimeout(searchTimeoutRef.current);
+
+    if (val.trim() === "") {
+      // Empty query → go back to headlines
+      setSearchQuery("");
+      fetchHeadlines();
+      return;
+    }
+
+    searchTimeoutRef.current = setTimeout(() => {
+      setSearchQuery(val.trim());
+      fetchSearch(val.trim());
+    }, 400);
+  }
+
+  function clearSearch() {
+    setSearchInput("");
+    setSearchQuery("");
+    fetchHeadlines();
+  }
+
   useEffect(() => {
-    fetchBusinessNews();
+    fetchHeadlines();
+    return () => clearTimeout(searchTimeoutRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const savedCount = savedIds.length;
+  const isLoadingAny = loading || searching;
 
   return (
     <div className="main">
@@ -157,13 +213,13 @@ export default function StockNews() {
             Stock News
           </div>
           <div style={{ color: "rgba(231,238,252,.55)", fontSize: 13, marginTop: 4 }}>
-            Business headlines · GNews (free plan content may be truncated)
+            Latest Headlines{searchQuery ? ` for "${searchQuery}"` : ""}
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button className="btn" onClick={fetchBusinessNews} disabled={loading}>
-            {loading ? "Refreshing…" : "Refresh"}
+          <button className="btn" onClick={fetchHeadlines} disabled={isLoadingAny}>
+            {isLoadingAny ? "Loading…" : "Refresh"}
           </button>
 
           <button
@@ -186,7 +242,84 @@ export default function StockNews() {
         </div>
       </div>
 
-      {/* Error / Loading note */}
+      {/* Search bar */}
+      <div
+        style={{
+          position: "relative",
+          marginBottom: 14,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            left: 14,
+            top: "50%",
+            transform: "translateY(-50%)",
+            color: "rgba(231,238,252,.4)",
+            pointerEvents: "none",
+            display: "flex",
+            alignItems: "center",
+          }}
+        >
+          <SearchIcon size={16} />
+        </div>
+
+        <input
+          type="text"
+          value={searchInput}
+          onChange={handleSearchChange}
+          placeholder="Search articles by headline"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            padding: "10px 40px 10px 40px",
+            borderRadius: 14,
+            border: "1px solid rgba(255,255,255,.10)",
+            background: "rgba(255,255,255,.04)",
+            color: "rgba(231,238,252,.9)",
+            fontSize: 14,
+            outline: "none",
+            transition: "border-color .2s ease, background .2s ease",
+          }}
+          onFocus={(e) => {
+            e.target.style.borderColor = "rgba(255,255,255,.22)";
+            e.target.style.background = "rgba(255,255,255,.07)";
+          }}
+          onBlur={(e) => {
+            e.target.style.borderColor = "rgba(255,255,255,.10)";
+            e.target.style.background = "rgba(255,255,255,.04)";
+          }}
+        />
+
+        {/* Clear button — shown only when there's input */}
+        {searchInput && (
+          <button
+            onClick={clearSearch}
+            style={{
+              position: "absolute",
+              right: 10,
+              top: "50%",
+              transform: "translateY(-50%)",
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              color: "rgba(231,238,252,.45)",
+              padding: "4px 6px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 6,
+              fontSize: 16,
+              lineHeight: 1,
+            }}
+            title="Clear search"
+          >
+            ×
+          </button>
+        )}
+      </div>
+
+      {/* Error */}
       {err && (
         <div
           style={{
@@ -212,14 +345,16 @@ export default function StockNews() {
           overflow: "hidden",
         }}
       >
-        {loading ? (
+        {isLoadingAny ? (
           <div style={{ padding: 22, color: "rgba(231,238,252,.65)" }}>
-            Loading articles…
+            {searching ? "Searching…" : "Loading articles…"}
           </div>
         ) : articles.length === 0 ? (
           <div style={{ padding: 22, color: "rgba(231,238,252,.65)" }}>
             {showSavedOnly
               ? "No saved articles yet. Tap the heart on an article to save it."
+              : searchQuery
+              ? `No articles found for "${searchQuery}".`
               : "No articles to show."}
           </div>
         ) : (
@@ -331,7 +466,7 @@ export default function StockNews() {
                       style={{ marginTop: 12 }}
                       onClick={() => toggleArticle(a.id)}
                     >
-                      {isOpen ? "Close" : "Read"}
+                      {isOpen ? "Close" : "Read More"}
                     </button>
                   </div>
 
@@ -373,7 +508,7 @@ export default function StockNews() {
                       fontSize: 15,
                     }}
                   >
-                    {a.content || a.description || "No preview available on this plan."}
+                    {a.content || a.description || "No preview available."}
                     {a.url ? (
                       <div style={{ marginTop: 12 }}>
                         <a href={a.url} target="_blank" rel="noreferrer">
