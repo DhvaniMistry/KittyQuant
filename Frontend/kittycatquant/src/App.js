@@ -9,6 +9,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./components/DashboardNavbar";
 import StockNews from "./pages/StockNews";
 import Chat from "./pages/Chat";
+import Watchlist from "./pages/Watchlist";
 
 export default function App() {
   const identifier = localStorage.getItem("kcq_identifier") || "demo";
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
         <Route path="/stockNews" element={<ProtectedRoute><StockNews /></ProtectedRoute>} />
         <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+        <Route path="/watchList" element={<ProtectedRoute><Watchlist /></ProtectedRoute>} />
         </Route>
       </Routes>
     </BrowserRouter>
