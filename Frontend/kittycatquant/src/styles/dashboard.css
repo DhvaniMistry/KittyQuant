@@ -12,10 +12,11 @@
 
 /* Sidebar: fixed + non-scrolling */
 .dashShell .sidebar{
-  position: sticky;            /* stays pinned while main scrolls */
+  position: sticky;
   top: 0;
+  z-index: 1;
   height: 100vh;
-  overflow: hidden;            /* sidebar itself won't scroll */
+  overflow: visible;
   background: rgba(255,255,255,.03);
   border-right: 1px solid rgba(255,255,255,.08);
 
@@ -23,7 +24,6 @@
   flex-direction: column;
 }
 
-/* Main: ONLY this scrolls */
 .dashShell .dashContent,
 .dashShell .main{
   min-width: 0;
@@ -32,11 +32,15 @@
   overflow-x: visible;
   padding: 22px 28px 60px;
   position: relative;
+  z-index: 2;
+
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-.dashContent.noScroll{
-  overflow: hidden !important;
-  padding: 0 !important;
+.dashShell .dashContent::-webkit-scrollbar,
+.dashShell .main::-webkit-scrollbar{
+  display: none;              /* Chrome, Safari */
 }
 
 .dashContent.noGutter{
@@ -239,7 +243,7 @@
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 980px){
+@media (max-width: 110){
   .dashShell{
     grid-template-columns: 1fr;
   }

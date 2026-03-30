@@ -2,57 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../styles/kittychat.css";
 
-/**
- * KittySayYouDo (ChatGPT-style)
- * - Left column: chats list (+ New chat, search, delete chat)
- * - Right column: conversation thread (ONLY messages scroll)
- * - Composer fixed at bottom
- * - Optional "Image" button (mock)
- * - Persists chats in localStorage
- */
-
-const LS_KEY = "kcq_chat_threads_v1";
-
-function uid() {
-  return Math.random().toString(16).slice(2) + Date.now().toString(16);
-}
+const API_BASE = process.env.REACT_APP_POSTMAN_BASE_URL || "";
 
 function clampStr(s, n) {
   if (!s) return "";
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
-}
-
-function loadThreads() {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (!Array.isArray(parsed)) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveThreads(threads) {
-  localStorage.setItem(LS_KEY, JSON.stringify(threads));
-}
-
-function makeNewThread() {
-  const id = uid();
-  return {
-    id,
-    title: "New chat",
-    updatedAt: Date.now(),
-    messages: [
-      {
-        id: uid(),
-        role: "ai",
-        type: "text",
-        text: "New chat started. What do you want to talk about?",
-        ts: Date.now(),
-      },
-    ],
-  };
 }
 
 function AvatarPill({ label }) {
@@ -129,60 +83,48 @@ function ImageIcon({ size = 16 }) {
   );
 }
 
+function normalizeThread(thread) {
+  return {
+    id: thread.chatId,
+    title: thread.title || "New chat",
+    updatedAt: thread.updatedAt ? new Date(thread.updatedAt).getTime() : Date.now(),
+  };
+}
+
+function normalizeMessage(message) {
+  return {
+    id: message.id || crypto.randomUUID(),
+    role: message.sender === "user" ? "you" : "ai",
+    type: "text",
+    text: message.text || "",
+    ts: message.timestamp ? new Date(message.timestamp).getTime() : Date.now(),
+  };
+}
+
 export default function KittySayYouDo() {
-  // Load or initialize threads
-  const [threads, setThreads] = useState(() => {
-    const existing = loadThreads();
-    if (existing && existing.length) return existing;
-    return [makeNewThread()];
-  });
-
-  const [activeId, setActiveId] = useState(() => {
-    const existing = loadThreads();
-    if (existing && existing.length) return existing[0].id;
-    return null;
-  });
-
+  const [threads, setThreads] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [messagesByChat, setMessagesByChat] = useState({});
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
+  const [loadingThreads, setLoadingThreads] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const messagesEndRef = useRef(null);
   const messagesWrapRef = useRef(null);
 
-  // Persist
   useEffect(() => {
-    saveThreads(threads);
-  }, [threads]);
+    fetchChats();
+    // eslint-disable-next-line
+  }, []);
 
-  // Ensure activeId valid
   useEffect(() => {
-    if (!activeId && threads.length) setActiveId(threads[0].id);
-    if (activeId && !threads.some((t) => t.id === activeId) && threads.length) {
-      setActiveId(threads[0].id);
+    if (activeId) {
+      fetchChatMessages(activeId);
     }
-  }, [activeId, threads]);
+  }, [activeId]);
 
-  const activeThread = useMemo(
-    () => threads.find((t) => t.id === activeId) || threads[0],
-    [threads, activeId]
-  );
-
-  const filteredThreads = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return threads.slice().sort((a, b) => b.updatedAt - a.updatedAt);
-
-    return threads
-      .filter((t) => {
-        const inTitle = (t.title || "").toLowerCase().includes(q);
-        const inMsgs = (t.messages || []).some((m) =>
-          (m.text || "").toLowerCase().includes(q)
-        );
-        return inTitle || inMsgs;
-      })
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [threads, search]);
-
-  // Scroll to bottom when switching chats
   useEffect(() => {
     const to = setTimeout(() => {
       if (messagesWrapRef.current) {
@@ -192,7 +134,6 @@ export default function KittySayYouDo() {
     return () => clearTimeout(to);
   }, [activeId]);
 
-  // Scroll to bottom on new message
   useEffect(() => {
     const to = setTimeout(() => {
       if (messagesEndRef.current) {
@@ -200,78 +141,210 @@ export default function KittySayYouDo() {
       }
     }, 0);
     return () => clearTimeout(to);
-  }, [activeThread?.messages?.length]);
+  }, [activeId, messagesByChat]);
 
-  function newChat() {
-    const t = makeNewThread();
-    setThreads((prev) => [t, ...prev]);
-    setActiveId(t.id);
-    setSearch("");
-  }
+  async function fetchChats() {
+    setLoadingThreads(true);
+    try {
+      const res = await fetch(`${API_BASE}/chats`);
+      if (!res.ok) throw new Error("Failed to load chats");
 
-  function deleteChat(id) {
-    setThreads((prev) => prev.filter((t) => t.id !== id));
+      const data = await res.json();
+      const normalized = Array.isArray(data) ? data.map(normalizeThread) : [];
 
-    if (activeId === id) {
-      const remaining = threads.filter((t) => t.id !== id);
-      setActiveId(remaining[0]?.id || null);
+      setThreads(normalized);
+
+      if (!activeId && normalized.length > 0) {
+        setActiveId(normalized[0].id);
+      }
+    } catch (error) {
+      console.error("Error loading chats:", error);
+      setThreads([]);
+    } finally {
+      setLoadingThreads(false);
     }
   }
 
-  function renameIfNeeded(thread, userText) {
-    if (!thread) return;
-    if (thread.title !== "New chat") return;
+  async function fetchChatMessages(chatId) {
+    setLoadingMessages(true);
+    try {
+      const res = await fetch(`${API_BASE}/chats/${chatId}`);
+      if (!res.ok) throw new Error("Failed to load chat messages");
 
-    const nextTitle = clampStr(userText.trim(), 28) || "New chat";
-    setThreads((prev) =>
-      prev.map((t) => (t.id === thread.id ? { ...t, title: nextTitle } : t))
-    );
+      const data = await res.json();
+      const normalizedMessages = Array.isArray(data?.messages)
+        ? data.messages.map(normalizeMessage)
+        : [];
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [chatId]: normalizedMessages,
+      }));
+    } catch (error) {
+      console.error("Error loading messages:", error);
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [chatId]: [],
+      }));
+    } finally {
+      setLoadingMessages(false);
+    }
   }
 
-  function appendMessage(role, type, payload) {
-    if (!activeThread) return;
+  async function newChat() {
+    try {
+      const res = await fetch(`${API_BASE}/chats`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "New chat" }),
+      });
 
-    setThreads((prev) =>
-      prev.map((t) => {
-        if (t.id !== activeThread.id) return t;
-        return {
-          ...t,
-          updatedAt: Date.now(),
-          messages: [
-            ...(t.messages || []),
-            { id: uid(), role, type, ts: Date.now(), ...payload },
-          ],
-        };
-      })
-    );
+      if (!res.ok) throw new Error("Failed to create chat");
+
+      const data = await res.json();
+      const newThread = normalizeThread(data);
+
+      setThreads((prev) => [newThread, ...prev]);
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [newThread.id]: [],
+      }));
+      setActiveId(newThread.id);
+      setSearch("");
+    } catch (error) {
+      console.error("Error creating chat:", error);
+    }
+  }
+
+  async function deleteChat(id) {
+    try {
+      const res = await fetch(`${API_BASE}/chats/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) throw new Error("Failed to delete chat");
+
+      const remaining = threads.filter((t) => t.id !== id);
+      setThreads(remaining);
+
+      setMessagesByChat((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+
+      if (activeId === id) {
+        setActiveId(remaining[0]?.id || null);
+      }
+    } catch (error) {
+      console.error("Error deleting chat:", error);
+    }
   }
 
   async function send() {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || !activeId) return;
 
-    renameIfNeeded(activeThread, text);
+    const optimisticUserMessage = {
+      id: crypto.randomUUID(),
+      role: "you",
+      type: "text",
+      text,
+      ts: Date.now(),
+    };
+
     setDraft("");
-    appendMessage("you", "text", { text });
+    setSending(true);
 
-    // Mock AI response
-    setTimeout(() => {
-      appendMessage("ai", "text", {
-        text: `Hello Dhvani, what are you upto? Still want to buy silver with the price shoot?`,
+    setMessagesByChat((prev) => ({
+      ...prev,
+      [activeId]: [...(prev[activeId] || []), optimisticUserMessage],
+    }));
+
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === activeId
+          ? {
+              ...t,
+              title: t.title === "New chat" ? clampStr(text, 28) : t.title,
+              updatedAt: Date.now(),
+            }
+          : t
+      )
+    );
+
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chatId: activeId,
+          message: text,
+        }),
       });
-    }, 450);
+
+      if (!res.ok) throw new Error("Failed to send message");
+
+      const data = await res.json();
+
+      const aiMessage = {
+        id: crypto.randomUUID(),
+        role: "ai",
+        type: "text",
+        text: data.reply || "No response received.",
+        ts: data.timestamp ? new Date(data.timestamp).getTime() : Date.now(),
+      };
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [activeId]: [...(prev[activeId] || []), aiMessage],
+      }));
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === activeId
+            ? {
+                ...t,
+                updatedAt: Date.now(),
+              }
+            : t
+        )
+      );
+    } catch (error) {
+      console.error("Error sending message:", error);
+
+      const errorMessage = {
+        id: crypto.randomUUID(),
+        role: "ai",
+        type: "text",
+        text: "Sorry, I couldn't get a response right now.",
+        ts: Date.now(),
+      };
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [activeId]: [...(prev[activeId] || []), errorMessage],
+      }));
+    } finally {
+      setSending(false);
+    }
   }
 
   async function generateImage() {
-    appendMessage("ai", "text", { text: "Generating image… (mock)" });
+    const aiImageMessage = {
+      id: crypto.randomUUID(),
+      role: "ai",
+      type: "image",
+      imageUrl:
+        "https://images.unsplash.com/photo-1545239351-1141bd82e8a6?auto=format&fit=crop&w=1200&q=70",
+      caption: "Mock generated image. Wire this to your image endpoint later.",
+      ts: Date.now(),
+    };
 
-    setTimeout(() => {
-      appendMessage("ai", "image", {
-        imageUrl:
-          "https://images.unsplash.com/photo-1545239351-1141bd82e8a6?auto=format&fit=crop&w=1200&q=70",
-        caption: "Mock generated image. Wire this to your image endpoint later.",
-      });
-    }, 650);
+    setMessagesByChat((prev) => ({
+      ...prev,
+      [activeId]: [...(prev[activeId] || []), aiImageMessage],
+    }));
   }
 
   function onComposerKeyDown(e) {
@@ -281,32 +354,42 @@ export default function KittySayYouDo() {
     }
   }
 
-  const headerTitle = activeThread?.title || "Chat";
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === activeId) || null,
+    [threads, activeId]
+  );
+
+  const activeMessages = messagesByChat[activeId] || [];
+
+  const filteredThreads = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const sorted = [...threads].sort((a, b) => b.updatedAt - a.updatedAt);
+
+    if (!q) return sorted;
+
+    return sorted.filter((t) => {
+      const inTitle = (t.title || "").toLowerCase().includes(q);
+      const inMsgs = (messagesByChat[t.id] || []).some((m) =>
+        (m.text || "").toLowerCase().includes(q)
+      );
+      return inTitle || inMsgs;
+    });
+  }, [threads, search, messagesByChat]);
+
   const headerUpdated = activeThread?.updatedAt
     ? `Updated · ${new Date(activeThread.updatedAt).toLocaleString()}`
     : "Updated · —";
 
   return (
     <div className="kcqChatPage">
-      {/* Header */}
       <div className="kcqChatHeader">
         <div>
-          <div className="title">{headerTitle}</div>
+          <div className="title">KittyAI</div>
           <div className="sub">{headerUpdated}</div>
-        </div>
-
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button className="kcqVioletBtn" onClick={generateImage} title="Mock image">
-            <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-              <ImageIcon /> Image
-            </span>
-          </button>
         </div>
       </div>
 
-      {/* Body */}
       <div className="kcqChatBody">
-        {/* Left: chats list */}
         <aside className="kcqChatList">
           <div className="top">
             <button
@@ -348,7 +431,11 @@ export default function KittySayYouDo() {
           </div>
 
           <div className="list">
-            {filteredThreads.length === 0 ? (
+            {loadingThreads ? (
+              <div style={{ padding: 12, color: "rgba(231,238,252,.6)" }}>
+                Loading chats...
+              </div>
+            ) : filteredThreads.length === 0 ? (
               <div style={{ padding: 12, color: "rgba(231,238,252,.6)" }}>
                 No chats found.
               </div>
@@ -356,7 +443,7 @@ export default function KittySayYouDo() {
               filteredThreads.map((t) => {
                 const isActive = t.id === activeId;
                 const preview =
-                  (t.messages || [])
+                  (messagesByChat[t.id] || [])
                     .slice()
                     .reverse()
                     .find((m) => m.type === "text")?.text || "";
@@ -421,114 +508,127 @@ export default function KittySayYouDo() {
           </div>
         </aside>
 
-        {/* Right: thread */}
         <section className="kcqChatThread">
           <div className="kcqChatMessages" ref={messagesWrapRef}>
-            {(activeThread?.messages || []).map((m) => {
-              const isYou = m.role === "you";
-              const bubbleClass = isYou ? "kcqBubbleYou" : "kcqBubbleAI";
+            {loadingMessages ? (
+              <div style={{ color: "rgba(231,238,252,.6)" }}>Loading messages...</div>
+            ) : (
+              activeMessages.map((m) => {
+                const isYou = m.role === "you";
+                const bubbleClass = isYou ? "kcqBubbleYou" : "kcqBubbleAI";
 
-              return (
-                <div
-                  key={m.id}
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "36px 1fr",
-                    gap: 10,
-                    marginBottom: 14,
-                    alignItems: "start",
-                  }}
-                >
-                  <AvatarPill label={isYou ? "You" : "AI"} />
-
+                return (
                   <div
-                    className={bubbleClass}
+                    key={m.id}
                     style={{
-                      borderRadius: 18,
-                      padding: 14,
-                      color: "rgba(231,238,252,.92)",
-                      boxShadow: "0 12px 40px rgba(0,0,0,.18)",
+                      display: "grid",
+                      gridTemplateColumns: "36px 1fr",
+                      gap: 10,
+                      marginBottom: 14,
+                      alignItems: "start",
                     }}
                   >
-                    {m.type === "image" ? (
-                      <div>
-                        <div
-                          style={{
-                            width: "100%",
-                            borderRadius: 16,
-                            overflow: "hidden",
-                            border: "1px solid rgba(255,255,255,.10)",
-                            background: "rgba(0,0,0,.12)",
-                          }}
-                        >
-                          <img
-                            src={m.imageUrl}
-                            alt={m.caption || "Generated"}
-                            style={{ width: "100%", height: "auto", display: "block" }}
-                          />
-                        </div>
+                    <AvatarPill label={isYou ? "You" : "AI"} />
 
-                        {m.caption && (
-                          <div style={{ marginTop: 10, color: "rgba(231,238,252,.75)", fontSize: 13 }}>
-                            {m.caption}
+                    <div
+                      className={bubbleClass}
+                      style={{
+                        borderRadius: 18,
+                        padding: 14,
+                        color: "rgba(231,238,252,.92)",
+                        boxShadow: "0 12px 40px rgba(0,0,0,.18)",
+                      }}
+                    >
+                      {m.type === "image" ? (
+                        <div>
+                          <div
+                            style={{
+                              width: "100%",
+                              borderRadius: 16,
+                              overflow: "hidden",
+                              border: "1px solid rgba(255,255,255,.10)",
+                              background: "rgba(0,0,0,.12)",
+                            }}
+                          >
+                            <img
+                              src={m.imageUrl}
+                              alt={m.caption || "Generated"}
+                              style={{ width: "100%", height: "auto", display: "block" }}
+                            />
                           </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, fontSize: 15 }}>
-                        {m.text}
-                      </div>
-                    )}
 
-                    <div style={{ marginTop: 10, fontSize: 12, color: "rgba(231,238,252,.45)" }}>
-                      {new Date(m.ts).toLocaleTimeString()}
+                          {m.caption && (
+                            <div style={{ marginTop: 10, color: "rgba(231,238,252,.75)", fontSize: 13 }}>
+                              {m.caption}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, fontSize: 15 }}>
+                          {m.text}
+                        </div>
+                      )}
+
+                      <div style={{ marginTop: 10, fontSize: 12, color: "rgba(231,238,252,.45)" }}>
+                        {new Date(m.ts).toLocaleTimeString()}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
 
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Composer (fixed) */}
           <div className="kcqChatComposer">
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <textarea
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={onComposerKeyDown}
-                placeholder="Message KittyCatQuant AI… (Enter to send, Shift+Enter for new line)"
+                placeholder="Message KittyAI..."
                 style={{
                   flex: 1,
                   resize: "none",
-                  minHeight: 48,
+                  minHeight: 50,
                   maxHeight: 120,
-                  padding: "12px 12px",
+                  padding: "12px 14px",
                   borderRadius: 14,
                   border: "1px solid rgba(255,255,255,.10)",
                   background: "rgba(0,0,0,.16)",
                   color: "rgba(231,238,252,1)",
                   outline: "none",
-                  lineHeight: 1.35,
+                  lineHeight: 1.4,
                 }}
               />
 
               <button
                 className="kcqVioletBtn"
                 onClick={send}
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || sending || !activeId}
                 style={{
-                  opacity: draft.trim() ? 1 : 0.55,
-                  cursor: draft.trim() ? "pointer" : "not-allowed",
+                  opacity: draft.trim() && !sending ? 1 : 0.55,
+                  cursor: draft.trim() && !sending ? "pointer" : "not-allowed",
                 }}
               >
-                Send
+                {sending ? "Sending..." : "Send"}
               </button>
             </div>
 
-            <div style={{ marginTop: 10, color: "rgba(231,238,252,.45)", fontSize: 12 }}>
-              Tip: wire this to your backend later and store messages per userId.
+            <div className="kcqComposerBottomRow">
+              <div className="kcqComposerActions">
+                <button className="kcqGhostBtn" onClick={generateImage}>
+                  <ImageIcon /> Image
+                </button>
+                <button className="kcqGhostBtn">
+                  + File
+                </button>
+              </div>
+
+              <div className="kcqComposerHint">
+                Enter to send · Shift+Enter for new line
+              </div>
             </div>
           </div>
         </section>
