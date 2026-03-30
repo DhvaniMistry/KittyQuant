@@ -96,6 +96,51 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("symbols", (string)null);
                 });
 
+            modelBuilder.Entity("StockTraderBackend.Chat.ChatHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SessionName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ChatHistories");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Chat.ChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChatHistoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatHistoryId");
+
+                    b.ToTable("ChatMessages");
+                });
+
             modelBuilder.Entity("StockTraderBackend.Holdings.Holding", b =>
                 {
                     b.Property<Guid>("holdingId")
@@ -420,6 +465,15 @@ namespace StockTraderBackend.Migrations
                     b.Navigation("Symbol");
                 });
 
+            modelBuilder.Entity("StockTraderBackend.Chat.ChatMessage", b =>
+                {
+                    b.HasOne("StockTraderBackend.Chat.ChatHistory", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("ChatHistoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("StockTraderBackend.Holdings.Holding", b =>
                 {
                     b.HasOne("StockTraderBackend.Portfolios.Portfolio", "portfolio")
@@ -510,6 +564,11 @@ namespace StockTraderBackend.Migrations
             modelBuilder.Entity("StockTraderBackend.Assets.Symbol", b =>
                 {
                     b.Navigation("PriceBars");
+                });
+
+            modelBuilder.Entity("StockTraderBackend.Chat.ChatHistory", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("StockTraderBackend.PortfolioValueTracking.PortfolioSnapshot", b =>
