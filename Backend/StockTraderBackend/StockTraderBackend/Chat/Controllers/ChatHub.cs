@@ -13,18 +13,6 @@ public class ChatHub : Hub
         _logger = logger;
     }
 
-    public override async Task OnConnectedAsync()
-    {
-        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
-        await base.OnConnectedAsync();
-    }
-
-    public override async Task OnDisconnectedAsync(Exception? exception)
-    {
-        _logger.LogInformation("Client disconnected: {ConnectionId} - {Error}", Context.ConnectionId, exception?.Message);
-        await base.OnDisconnectedAsync(exception);
-    }
-
     public async Task SendMessage(Guid userId, Guid chatId, string message)
     {
         var history = await _chatService.SendMessage(userId, chatId, message);
