@@ -13,6 +13,14 @@ public class ChatHub : Hub
         _logger = logger;
     }
 
+    /// <summary>
+    /// Sends a message to the AI and returns the response.
+    /// </summary>
+    /// <remarks>
+    /// Client invocation: connection.invoke("SendMessage", userId, chatId, message)
+    /// Server callback: "ReceiveMessage" (message, role, timestamp)
+    /// Server callback: "Error" (errorMessage)
+    /// </remarks>
     public async Task SendMessage(Guid userId, Guid chatId, string message)
     {
         var history = await _chatService.SendMessage(userId, chatId, message);
@@ -29,6 +37,13 @@ public class ChatHub : Hub
         }
     }
 
+    /// <summary>
+    /// Creates a new chat history session for a user.
+    /// </summary>
+    /// <remarks>
+    /// Client invocation: connection.invoke("CreateChat", userId, sessionName)
+    /// Server callback: "ChatCreated" (chatId, sessionName)
+    /// </remarks>
     public async Task CreateChat(Guid userId, string sessionName)
     {
         var history = await _chatService.CreateChatHistory(userId, sessionName);
