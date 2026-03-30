@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using StockTraderBackend.Assets.PriceBar.Services;
 using StockTraderBackend.Assets.Repositories;
+using StockTraderBackend.Chat;
+using StockTraderBackend.Chat.AI;
 using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Massive;
 using StockTraderBackend.MarketData.Sync;
@@ -24,9 +26,10 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
-            .AllowAnyMethod()
-            .AllowAnyHeader();
+        policy.WithOrigins("null", "http://localhost:3000", "http://localhost:5500", "http://localhost:8080", "http://127.0.0.1:5500", "http://coms-4020-031.class.las.iastate.edu:8443")
+              .AllowAnyMethod()
+              .AllowAnyHeader()
+              .AllowCredentials();
     });
 });
 builder.Services.AddEndpointsApiExplorer();
@@ -64,6 +67,18 @@ builder.Services.AddScoped<FavoriteArticleService>();
 builder.Services.AddScoped<WatchlistService>();
 builder.Services.AddScoped<WatchlistStockService>();
 
+// Chat History and AI Client
+builder.Services.AddScoped<ChatRepository>();
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<IAIClient, AIClient>();
+builder.Services.AddSignalR(options =>
+{
+    options.EnableDetailedErrors = true;
+}).AddHubOptions<ChatHub>(options =>
+{
+    options.EnableDetailedErrors = true;
+});
+
 //massive/stock data ingenstion services
 builder.Services.Configure<MassiveOptions>(
     builder.Configuration.GetSection(MassiveOptions.SectionName));
@@ -89,6 +104,10 @@ var app = builder.Build();
 app.UseSwagger();
 app.UseSwaggerUI();
 
+app.UseWebSockets(new WebSocketOptions
+{
+    KeepAliveInterval = TimeSpan.FromSeconds(120)
+});
 
 app.UseCors("AllowAll");
 
@@ -97,5 +116,11 @@ app.UseAuthorization();
 app.UseMiddleware<StockTraderBackend.Middleware.ApiExceptionMiddleware>();
 
 app.MapControllers();
+
+app.MapHub<ChatHub>("/chat", options =>
+{
+    options.WebSockets.CloseTimeout = TimeSpan.FromSeconds(3);
+    options.WebSockets.SubProtocolSelector = protocols => string.Empty;
+}).RequireCors("AllowAll");
 
 app.Run();
