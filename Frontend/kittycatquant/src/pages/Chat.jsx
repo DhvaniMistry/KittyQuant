@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../styles/kittychat.css";
 
-const API_BASE = process.env.REACT_APP_POSTMAN_BASE_URL || "";
+const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
 function clampStr(s, n) {
   if (!s) return "";
@@ -84,19 +84,24 @@ function ImageIcon({ size = 16 }) {
 }
 
 function normalizeThread(thread) {
+  const lastTs =
+    Array.isArray(thread.messages) && thread.messages.length > 0
+      ? new Date(thread.messages[thread.messages.length - 1].timestamp).getTime()
+      : Date.now();
+
   return {
-    id: thread.chatId,
-    title: thread.title || "New chat",
-    updatedAt: thread.updatedAt ? new Date(thread.updatedAt).getTime() : Date.now(),
+    id: thread.id,
+    title: thread.sessionName || "New chat",
+    updatedAt: lastTs,
   };
 }
 
 function normalizeMessage(message) {
   return {
     id: message.id || crypto.randomUUID(),
-    role: message.sender === "user" ? "you" : "ai",
+    role: message.role === "user" ? "you" : "ai",
     type: "text",
-    text: message.text || "",
+    text: message.message || "",
     ts: message.timestamp ? new Date(message.timestamp).getTime() : Date.now(),
   };
 }
@@ -122,7 +127,7 @@ export default function KittySayYouDo() {
   useEffect(() => {
     if (activeId) {
       fetchChatMessages(activeId);
-    }
+    }// eslint-disable-next-line
   }, [activeId]);
 
   useEffect(() => {
@@ -143,10 +148,29 @@ export default function KittySayYouDo() {
     return () => clearTimeout(to);
   }, [activeId, messagesByChat]);
 
+  const user = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("kcq_user") || "{}");
+    } catch {
+      return {};
+    }
+  }, []);
+  const userId =
+      localStorage.getItem("kcq_userId") ||
+      user.userId ||
+      "Not available";
+
+
   async function fetchChats() {
+    if (!userId || userId === "Not available") {
+      setThreads([]);
+      setLoadingThreads(false);
+      return;
+    }
+
     setLoadingThreads(true);
     try {
-      const res = await fetch(`${API_BASE}/chats`);
+      const res = await fetch(`${API_BASE}/api/chat/${userId}`);
       if (!res.ok) throw new Error("Failed to load chats");
 
       const data = await res.json();
@@ -166,9 +190,11 @@ export default function KittySayYouDo() {
   }
 
   async function fetchChatMessages(chatId) {
+    if (!userId || userId === "Not available" || !chatId) return;
+
     setLoadingMessages(true);
     try {
-      const res = await fetch(`${API_BASE}/chats/${chatId}`);
+      const res = await fetch(`${API_BASE}/api/chat/${userId}/${chatId}`);
       if (!res.ok) throw new Error("Failed to load chat messages");
 
       const data = await res.json();
@@ -192,11 +218,13 @@ export default function KittySayYouDo() {
   }
 
   async function newChat() {
+    if (!userId || userId === "Not available") return;
+
     try {
-      const res = await fetch(`${API_BASE}/chats`, {
+      const res = await fetch(`${API_BASE}/api/chat/${userId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "New chat" }),
+        body: JSON.stringify("New chat"),
       });
 
       if (!res.ok) throw new Error("Failed to create chat");
@@ -207,7 +235,9 @@ export default function KittySayYouDo() {
       setThreads((prev) => [newThread, ...prev]);
       setMessagesByChat((prev) => ({
         ...prev,
-        [newThread.id]: [],
+        [newThread.id]: Array.isArray(data.messages)
+          ? data.messages.map(normalizeMessage)
+          : [],
       }));
       setActiveId(newThread.id);
       setSearch("");
@@ -218,7 +248,7 @@ export default function KittySayYouDo() {
 
   async function deleteChat(id) {
     try {
-      const res = await fetch(`${API_BASE}/chats/${id}`, {
+      const res = await fetch(`${API_BASE}/api/chat/${userId}/${id}`, {
         method: "DELETE",
       });
 
@@ -241,6 +271,35 @@ export default function KittySayYouDo() {
     }
   }
 
+  async function renameChat(chatId, newTitle) {
+    if (!userId || userId === "Not available" || !chatId || !newTitle?.trim()) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/chat/${userId}/${chatId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newTitle.trim()),
+      });
+
+      if (!res.ok) throw new Error("Failed to rename chat");
+
+      const data = await res.json();
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === chatId
+            ? {
+                ...t,
+                title: data.sessionName || newTitle.trim(),
+                updatedAt: Date.now(),
+              }
+            : t
+        )
+      );
+    } catch (error) {
+      console.error("Error renaming chat:", error);
+    }
+  }
   async function send() {
     const text = draft.trim();
     if (!text || !activeId) return;
@@ -252,6 +311,9 @@ export default function KittySayYouDo() {
       text,
       ts: Date.now(),
     };
+
+    const shouldRename = activeThread?.title === "New chat";
+    const nextTitle = shouldRename ? clampStr(text, 28) : activeThread?.title;
 
     setDraft("");
     setSending(true);
@@ -266,12 +328,16 @@ export default function KittySayYouDo() {
         t.id === activeId
           ? {
               ...t,
-              title: t.title === "New chat" ? clampStr(text, 28) : t.title,
+              title: nextTitle,
               updatedAt: Date.now(),
             }
           : t
       )
     );
+
+    if (shouldRename) {
+      renameChat(activeId, nextTitle);
+    }
 
     try {
       const res = await fetch(`${API_BASE}/chat`, {
@@ -466,10 +532,36 @@ export default function KittySayYouDo() {
                       cursor: "pointer",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <div style={{ fontWeight: 900, fontSize: 16 }}>
-                        {clampStr(t.title || "Chat", 22)}
-                      </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                    <div style={{ fontWeight: 900, fontSize: 16 }}>
+                      {clampStr(t.title || "Chat", 22)}
+                    </div>
+
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const newName = window.prompt("Rename chat", t.title);
+                          if (newName?.trim()) {
+                            renameChat(t.id, newName.trim());
+                          }
+                        }}
+                        title="Rename chat"
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 10,
+                          border: "1px solid rgba(255,255,255,.10)",
+                          background: "rgba(255,255,255,.04)",
+                          color: "rgba(231,238,252,.75)",
+                          display: "grid",
+                          placeItems: "center",
+                          cursor: "pointer",
+                          flex: "0 0 auto",
+                        }}
+                      >
+                        ✎
+                      </button>
 
                       <button
                         onClick={(e) => {
@@ -493,6 +585,7 @@ export default function KittySayYouDo() {
                         <XIcon />
                       </button>
                     </div>
+                  </div>
 
                     <div style={{ marginTop: 8, color: "rgba(231,238,252,.55)", fontSize: 12 }}>
                       {ts}
