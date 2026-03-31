@@ -127,6 +127,6 @@ app.MapHub<ChatHub>("/chat", options =>
 {
     options.WebSockets.CloseTimeout = TimeSpan.FromSeconds(3);
     options.WebSockets.SubProtocolSelector = protocols => string.Empty;
-}).RequireCors("AllowAll");\
+}).RequireCors("AllowAll");
 
 app.Run();
