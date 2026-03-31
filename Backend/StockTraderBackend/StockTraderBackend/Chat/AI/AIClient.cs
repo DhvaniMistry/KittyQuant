@@ -64,7 +64,7 @@ public class AIClient : IAIClient
             var completion =
                 await _client.CompleteChatAsync(messages);
 
-            return completion.Value.Content.ToString().Trim();
+            return completion.Value.Content[0].Text.Trim();
         }
         catch (Exception ex)
         {
