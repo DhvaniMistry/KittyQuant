@@ -101,8 +101,6 @@ export default function StockNews() {
 
   const categories = [
     "general",
-    "world",
-    "nation",
     "business",
     "technology",
     "entertainment",
@@ -209,7 +207,11 @@ export default function StockNews() {
       setShowSavedOnly(false);
 
       const url = `${API_BASE}/api/articles/headlines?lang=en&country=us&page=1&max=10`;
+      console.log("Fetching headlines from:", url);
+      // const res = await fetch(url);
       const res = await fetch(url);
+      const text = await res.text();
+      console.log(text);
       const data = await res.json();
 
       if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
@@ -359,7 +361,7 @@ export default function StockNews() {
             title={showSavedOnly ? "Back to headlines" : "Show saved"}
           >
             <HeartIcon filled={showSavedOnly} size={18} />
-            Saved ({savedCount})
+            {savedCount}
           </button>
 
           <button
@@ -390,10 +392,10 @@ export default function StockNews() {
                 position: "absolute",
                 top: 48,
                 right: 0,
-                // transform: "translateX(-50px)",   
-                minWidth: 90,
+                transform: "translateX(-28px) translateY(36px)",  
+                maxWidth: 280,
                 background: "rgba(255,255,255,.04)",   
-                backdropFilter: "blur(6px)",
+                backdropFilter: "blur(10px)",
                 borderRadius: 18,
                 padding: 10,
                 border: "1px solid rgba(255,255,255,.10)",
