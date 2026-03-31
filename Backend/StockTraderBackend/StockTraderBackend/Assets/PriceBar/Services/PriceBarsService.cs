@@ -1,5 +1,5 @@
 ﻿using StockTraderBackend.Assets.PriceBar.DTOs;
-using StockTraderBackend.Assets.Repositories;
+using StockTraderBackend.Assets.Symbols;
 using StockTraderBackend.Middleware;
 namespace StockTraderBackend.Assets.PriceBar.Services
 {

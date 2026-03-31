@@ -1,5 +1,4 @@
-﻿using StockTraderBackend.Chat;
-using StockTraderBackend.Holdings;
+﻿using StockTraderBackend.Holdings;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 using StockTraderBackend.News.Models;
@@ -11,8 +10,8 @@ namespace StockTraderBackend.Data
     using System.Collections.Generic;
     using System.Reflection.Emit;
     using Microsoft.EntityFrameworkCore;
-    using StockTraderBackend.Assets;
     using StockTraderBackend.Assets.PriceBar.Models;
+    using StockTraderBackend.Assets.Symbols.Model;
     using StockTraderBackend.Portfolios;
 
     public class AppDbContext : DbContext
@@ -30,8 +29,6 @@ namespace StockTraderBackend.Data
         
         public DbSet<PortfolioSnapshot> PortfolioSnapshots => Set<PortfolioSnapshot>();
         public DbSet<PortfolioSnapshotHolding> PortfolioSnapshotHoldings => Set<PortfolioSnapshotHolding>();
-        public DbSet<ChatHistory> ChatHistories => Set<ChatHistory>();
-        public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -346,22 +343,6 @@ namespace StockTraderBackend.Data
             });
 
             modelBuilder.Entity<PortfolioSnapshotHolding>(entity =>
-            {
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Id).ValueGeneratedOnAdd();
-            });
-            
-            modelBuilder.Entity<ChatHistory>(entity =>
-            {
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Id).ValueGeneratedOnAdd();
-                entity.HasMany(e => e.Messages)
-                    .WithOne()
-                    .HasForeignKey(m => m.ChatHistoryId)
-                    .OnDelete(DeleteBehavior.Cascade);
-            });
-
-            modelBuilder.Entity<ChatMessage>(entity =>
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).ValueGeneratedOnAdd();

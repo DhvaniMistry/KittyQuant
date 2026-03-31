@@ -1,4 +1,6 @@
-﻿namespace StockTraderBackend.Assets.PriceBar.Models
+﻿using StockTraderBackend.Assets.Symbols.Model;
+
+namespace StockTraderBackend.Assets.PriceBar.Models
 {
     public class PriceBar
     {

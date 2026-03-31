@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using StockTraderBackend.Assets;
+using StockTraderBackend.Assets.Symbols.Model;
 
 namespace StockTraderBackend.Watchlist;
 
