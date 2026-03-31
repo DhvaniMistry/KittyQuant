@@ -1,6 +1,8 @@
-namespace StockTraderBackend.Watchlist.DTOs;
-
-public class AddStockRequest
+namespace StockTraderBackend.Watchlist.DTOs
 {
-    public int SymbolId { get; set; }
+    public class AddStockRequest
+    {
+        public int? SymbolId { get; set; }
+        public string? Ticker { get; set; }
+    }
 }

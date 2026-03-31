@@ -1,5 +1,7 @@
 using StockTraderBackend.Data;
 using Microsoft.EntityFrameworkCore;
+using StockTraderBackend.Watchlist.DTOs;
+using StockTraderBackend.Assets.Symbols.Model;
 
 namespace StockTraderBackend.Watchlist.Service;
 
@@ -25,13 +27,41 @@ public class WatchlistStockService
             .Include(ws => ws.Symbol)
             .ToListAsync();
     }
-    
-    public async Task<WatchlistStock> AddStockToWatchlist(Guid watchlistId, int symbolId)
+
+    public async Task<WatchlistStock> AddStockToWatchlist(Guid watchlistId, AddStockRequest request)
     {
-        var existing = await GetWatchlistStock(watchlistId, symbolId);
+        if (request == null)
+            throw new Exception("Request is required");
+
+        var hasSymbolId = request.SymbolId.HasValue;
+        var hasTicker = !string.IsNullOrWhiteSpace(request.Ticker);
+
+        if (hasSymbolId == hasTicker)
+            throw new Exception("Provide exactly one of SymbolId or Ticker");
+
+        Symbol? symbol;
+
+        if (hasSymbolId)
+        {
+            symbol = await _db.Symbols.FindAsync(request.SymbolId!.Value);
+            if (symbol == null)
+                throw new Exception("Symbol not found");
+        }
+        else
+        {
+            var normalizedTicker = request.Ticker!.Trim().ToUpper();
+
+            symbol = await _db.Symbols
+                .FirstOrDefaultAsync(s => s.Ticker.ToUpper() == normalizedTicker);
+
+            if (symbol == null)
+                throw new Exception("Symbol not found");
+        }
+
+        var existing = await GetWatchlistStock(watchlistId, symbol.Id);
         if (existing != null)
             throw new Exception("Stock already in watchlist");
-        
+
         var maxPosition = await _db.WatchlistStocks
             .Where(ws => ws.WatchlistId == watchlistId)
             .MaxAsync(ws => (int?)ws.Position) ?? -1;
@@ -39,17 +69,18 @@ public class WatchlistStockService
         var watchlistStock = new WatchlistStock
         {
             WatchlistId = watchlistId,
-            SymbolId = symbolId,
+            SymbolId = symbol.Id,
             Position = maxPosition + 1,
             AddedAt = DateTime.UtcNow,
-            Symbol = _db.Symbols.Find(symbolId)
+            Symbol = symbol
         };
 
         _db.WatchlistStocks.Add(watchlistStock);
         await _db.SaveChangesAsync();
+
         return watchlistStock;
     }
-    
+
     public async Task RemoveStockFromWatchlist(Guid watchlistId, int symbolId)
     {
         var watchlistStock = await GetWatchlistStock(watchlistId, symbolId);

@@ -56,9 +56,10 @@ public class WatchlistStockController : ControllerBase
     /// Adds the specified stock symbol to the watchlist.
     /// The stock is automatically positioned at the end of the list.
     /// Duplicate stocks in the same watchlist are not allowed.
+    /// You may provide either a SymbolId or a Ticker.
     /// </remarks>
     /// <param name="watchlistId">The ID of the watchlist.</param>
-    /// <param name="request">The request containing the symbol ID to add.</param>
+    /// <param name="request">The request containing either the symbol ID or ticker to add.</param>
     /// <returns>The newly added watchlist stock entry.</returns>
     /// <response code="200">Stock added successfully.</response>
     /// <response code="400">Stock already exists in watchlist or request was invalid.</response>
@@ -67,7 +68,7 @@ public class WatchlistStockController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> AddStock(Guid watchlistId, [FromBody] AddStockRequest request)
     {
-        var stock = await _stockService.AddStockToWatchlist(watchlistId, request.SymbolId);
+        var stock = await _stockService.AddStockToWatchlist(watchlistId, request);
         return Ok(stock);
     }
 

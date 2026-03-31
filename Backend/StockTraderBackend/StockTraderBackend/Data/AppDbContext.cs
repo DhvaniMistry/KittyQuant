@@ -11,8 +11,8 @@ namespace StockTraderBackend.Data
     using System.Collections.Generic;
     using System.Reflection.Emit;
     using Microsoft.EntityFrameworkCore;
-    using StockTraderBackend.Assets;
     using StockTraderBackend.Assets.PriceBar.Models;
+    using StockTraderBackend.Assets.Symbols.Model;
     using StockTraderBackend.Portfolios;
 
     public class AppDbContext : DbContext
@@ -350,7 +350,6 @@ namespace StockTraderBackend.Data
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).ValueGeneratedOnAdd();
             });
-            
             modelBuilder.Entity<ChatHistory>(entity =>
             {
                 entity.HasKey(e => e.Id);

@@ -1,8 +1,10 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using StockTraderBackend.Assets.PriceBar;
 using StockTraderBackend.Assets.PriceBar.Services;
-using StockTraderBackend.Assets.Repositories;
+using StockTraderBackend.Assets.Symbols;
+using StockTraderBackend.Assets.Symbols.Service;
 using StockTraderBackend.Chat;
 using StockTraderBackend.Chat.AI;
 using StockTraderBackend.Data;
@@ -87,12 +89,16 @@ builder.Services.AddHttpClient<IMassiveMarketDataClient, MassiveMarketDataClient
     var opts = sp.GetRequiredService<IOptions<MassiveOptions>>().Value;
     client.BaseAddress = new Uri(opts.BaseUrl);
 });
+//Sync services
 builder.Services.AddHostedService<DailyGroupedSyncService>();
 builder.Services.AddScoped<DailyGroupedSyncRunner>();
-
+//portfolio snapshot services
 builder.Services.AddScoped<PortfolioSnapshotRepository>();
 builder.Services.AddScoped<PortfolioSnapshotRunner>();
 builder.Services.AddHostedService<PortfolioSnapshotService>();
+//Symbol Services
+builder.Services.AddScoped<ISymbolsRepository, SymbolsRepository>();
+builder.Services.AddScoped<ISymbolsService, SymbolsService>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

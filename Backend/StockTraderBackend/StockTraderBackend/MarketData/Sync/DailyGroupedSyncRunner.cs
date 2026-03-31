@@ -1,5 +1,6 @@
-﻿using StockTraderBackend.Assets.PriceBar.Models;
-using StockTraderBackend.Assets.Repositories;
+﻿using StockTraderBackend.Assets.PriceBar;
+using StockTraderBackend.Assets.PriceBar.Models;
+using StockTraderBackend.Assets.Symbols;
 using StockTraderBackend.MarketData.Massive;
 
 public sealed class DailyGroupedSyncRunner
