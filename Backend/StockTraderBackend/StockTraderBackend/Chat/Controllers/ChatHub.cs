@@ -18,7 +18,7 @@ public class ChatHub : Hub
     /// </summary>
     /// <remarks>
     /// Client invocation: connection.invoke("SendMessage", userId, chatId, message)
-    /// Server callback: "ReceiveMessage" (message, role, timestamp)
+    /// Server callback: "ReceiveMessage" (historyId, message, role, timestamp)
     /// Server callback: "Error" (errorMessage)
     /// </remarks>
     public async Task SendMessage(Guid userId, Guid chatId, string message)
@@ -33,7 +33,7 @@ public class ChatHub : Hub
         var lastMessage = history.Messages.LastOrDefault();
         if (lastMessage != null)
         {
-            await Clients.Caller.SendAsync("ReceiveMessage", lastMessage.Message, lastMessage.Role, lastMessage.Timestamp);
+            await Clients.Caller.SendAsync("ReceiveMessage", lastMessage.ChatHistoryId, lastMessage.Message, lastMessage.Role, lastMessage.Timestamp);
         }
     }
 
