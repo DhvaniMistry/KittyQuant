@@ -9,8 +9,16 @@ public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIS
     public async Task<ICollection<PortfolioDTO>> getAllPortfolios(CancellationToken ct = default)
     {
         var portfolios = await portfolioRepository.getPortfolios(ct);
-        var dtos = await Task.WhenAll(portfolios.Select(p => PortfolioDTO.mapToPortfolioDTO(p, stockApiService)));
-        return dtos.ToList();
+
+        var dtos = new List<PortfolioDTO>();
+
+        foreach (var p in portfolios)
+        {
+            var dto = await PortfolioDTO.mapToPortfolioDTO(p, stockApiService);
+            dtos.Add(dto);
+        }
+
+        return dtos;
     }
 
     public async Task<PortfolioDTO> getPortfolioById(Guid id, CancellationToken ct = default)
