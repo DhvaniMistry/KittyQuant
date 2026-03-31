@@ -33,16 +33,40 @@ public sealed class PortfolioSnapshotQueryService
         return new PortfolioSnapshotResponse
         {
             PortfolioId = portfolioId,
-            Data = snapshots.Select(s => new PortfolioSnapshotDto(
-                s.Date,
-                s.TotalValue,
-                s.Holdings.Select(h => new PortfolioSnapshotHoldingDto(
-                    h.Ticker,
-                    h.Shares,
-                    h.PriceAtSnapshot,
-                    h.Value
-                )).ToList()
-            )).ToList()
+            Data = snapshots.Select((s, i) =>
+            {
+                var prev = i > 0 ? snapshots[i - 1] : null;
+
+                decimal? portfolioChangePercent = null;
+                if (prev != null && prev.TotalValue != 0)
+                    portfolioChangePercent = (s.TotalValue - prev.TotalValue) / prev.TotalValue * 100;
+
+                var holdings = s.Holdings.Select(h =>
+                {
+                    decimal? priceChangePercent = null;
+                    if (prev != null)
+                    {
+                        var prevHolding = prev.Holdings.FirstOrDefault(ph => ph.Ticker == h.Ticker);
+                        if (prevHolding != null && prevHolding.PriceAtSnapshot != 0)
+                            priceChangePercent = (h.PriceAtSnapshot - prevHolding.PriceAtSnapshot) / prevHolding.PriceAtSnapshot * 100;
+                    }
+
+                    return new PortfolioSnapshotHoldingDto(
+                        h.Ticker,
+                        h.Shares,
+                        h.PriceAtSnapshot,
+                        h.Value,
+                        priceChangePercent
+                    );
+                }).ToList();
+
+                return new PortfolioSnapshotDto(
+                    s.Date,
+                    s.TotalValue,
+                    portfolioChangePercent,
+                    holdings
+                );
+            }).ToList()
         };
     }
 }

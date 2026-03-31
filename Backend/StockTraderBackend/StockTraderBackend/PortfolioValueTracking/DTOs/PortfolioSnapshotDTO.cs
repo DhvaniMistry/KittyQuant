@@ -4,12 +4,14 @@ namespace StockTraderBackend.PortfolioValueTracking.DTOs
         string Ticker,
         decimal Shares,
         decimal PriceAtSnapshot,
-        decimal Value
+        decimal Value,
+        decimal? PriceChangePercent
     );
 
     public sealed record PortfolioSnapshotDto(
         DateOnly Date,
         decimal TotalValue,
+        decimal? PortfolioChangePercent,
         List<PortfolioSnapshotHoldingDto> Holdings
     );
 }
