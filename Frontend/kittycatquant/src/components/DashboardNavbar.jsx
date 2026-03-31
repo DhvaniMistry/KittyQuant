@@ -126,7 +126,6 @@ export default function DashboardLayout({ logout, identifier }) {
           )}
 
           <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Massive plan: delayed + rate-limited updates
           </div>
         </div>
 
