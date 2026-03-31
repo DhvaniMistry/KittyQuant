@@ -98,6 +98,7 @@ builder.Services.AddScoped<DailyGroupedSyncRunner>();
 builder.Services.AddScoped<PortfolioSnapshotRepository>();
 builder.Services.AddScoped<PortfolioSnapshotRunner>();
 builder.Services.AddHostedService<PortfolioSnapshotService>();
+builder.Services.AddScoped<PortfolioSnapshotQueryService>();
 //Symbol Services
 builder.Services.AddScoped<ISymbolsRepository, SymbolsRepository>();
 builder.Services.AddScoped<ISymbolsService, SymbolsService>();

@@ -5,7 +5,7 @@
 Connect to the hub at `/chat` using the SignalR client library.
 ```javascript
 const connection = new signalR.HubConnectionBuilder()
-    .withUrl("http://<host>/chat")
+    .withUrl("http://coms-4020-031.class.las.iastate.edu:8080/chat")
     .build();
 ```
 
