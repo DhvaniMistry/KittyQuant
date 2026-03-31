@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using StockTraderBackend.PortfolioValueTracking.DTOs;
 
 namespace StockTraderBackend.PortfolioValueTracking
 {
@@ -21,6 +22,7 @@ namespace StockTraderBackend.PortfolioValueTracking
     public class PortfolioSnapshotController : ControllerBase
     {
         private readonly PortfolioSnapshotRunner _portfolioSnapshotRunner;
+        private readonly PortfolioSnapshotQueryService _portfolioSnapshotQueryService;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PortfolioSnapshotController"/>.
@@ -28,9 +30,10 @@ namespace StockTraderBackend.PortfolioValueTracking
         /// <param name="portfolioSnapshotRunner">
         /// Service used to execute portfolio value snapshots for all portfolios.
         /// </param>
-        public PortfolioSnapshotController(PortfolioSnapshotRunner portfolioSnapshotRunner)
+        public PortfolioSnapshotController(PortfolioSnapshotRunner portfolioSnapshotRunner,  PortfolioSnapshotQueryService portfolioSnapshotQueryService)
         {
             _portfolioSnapshotRunner = portfolioSnapshotRunner;
+            _portfolioSnapshotQueryService = portfolioSnapshotQueryService;
         }
 
         /// <summary>
@@ -69,6 +72,37 @@ namespace StockTraderBackend.PortfolioValueTracking
                 message = "Portfolio snapshots added to database.",
                 date
             });
+        }
+        
+        /// <summary>
+        /// Retrieve historical portfolio value snapshots.
+        /// </summary>
+        /// <remarks>
+        /// Returns daily portfolio value snapshots for the specified portfolio,
+        /// including per-holding breakdowns.
+        ///
+        /// Optional date filters can be used to restrict the range.
+        /// Results are sorted in ascending chronological order (oldest → newest).
+        /// </remarks>
+        /// <param name="portfolioId">The portfolio's unique identifier.</param>
+        /// <param name="from">Optional start date (inclusive).</param>
+        /// <param name="to">Optional end date (inclusive).</param>
+        /// <param name="ct">Cancellation token for the request.</param>
+        /// <returns>Historical daily portfolio value snapshots.</returns>
+        /// <response code="200">Snapshots retrieved successfully.</response>
+        /// <response code="404">Portfolio not found.</response>
+        [HttpGet("{portfolioId}")]
+        [ProducesResponseType(typeof(PortfolioSnapshotResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSnapshots(
+            [FromRoute] Guid portfolioId,
+            [FromQuery] DateOnly? from = null,
+            [FromQuery] DateOnly? to = null,
+            CancellationToken ct = default)
+        {
+            var resp = await _portfolioSnapshotQueryService.GetSnapshotsForPortfolioAsync(
+                portfolioId, from, to, ct);
+            return Ok(resp);
         }
     }
 }
