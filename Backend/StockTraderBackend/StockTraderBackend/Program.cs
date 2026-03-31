@@ -80,6 +80,9 @@ builder.Services.AddSignalR(options =>
 {
     options.EnableDetailedErrors = true;
 });
+builder.Services.Configure<AIOptions>(
+    builder.Configuration.GetSection(AIOptions.SectionName));
+builder.Services.AddSignalR();
 
 //massive/stock data ingenstion services
 builder.Services.Configure<MassiveOptions>(
