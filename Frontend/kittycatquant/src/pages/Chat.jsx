@@ -147,6 +147,7 @@ export default function Chat() {
   const connectionRef = useRef(null);
   const messagesEndRef = useRef(null);
   const messagesWrapRef = useRef(null);
+  const activeIdRef = useRef(null);
 
   const user = useMemo(() => {
     try {
@@ -178,42 +179,47 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, userId]);
 
-useEffect(() => {
-  if (!userId) return;
+  useEffect(() => {
+    if (!userId) return;
 
-  const connection = new signalR.HubConnectionBuilder()
-    .withUrl(HUB_URL)
-    .withAutomaticReconnect()
-    .configureLogging(signalR.LogLevel.Information)
-    .build();
+    let cancelled = false;
 
-  connectionRef.current = connection;
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(HUB_URL, {
+        transport: signalR.HttpTransportType.LongPolling,
+      })
+      .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Information)
+      .build();
 
-  connection.on("ChatCreated", (id, sessionName) => {
-    const newThread = {
-      id,
-      title: sessionName || "New chat",
-      updatedAt: Date.now(),
-    };
+    connectionRef.current = connection;
 
-    setThreads((prev) => {
-      const exists = prev.some((t) => t.id === id);
-      if (exists) return prev;
-      return [newThread, ...prev];
+    connection.on("ChatCreated", (id, sessionName) => {
+      if (cancelled) return;
+
+      const newThread = {
+        id,
+        title: sessionName || "New chat",
+        updatedAt: Date.now(),
+      };
+
+      setThreads((prev) => {
+        const exists = prev.some((t) => t.id === id);
+        return exists ? prev : [newThread, ...prev];
+      });
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [id]: prev[id] || [],
+      }));
+
+      setActiveId(id);
+      setSearch("");
     });
 
-    setMessagesByChat((prev) => ({
-      ...prev,
-      [id]: prev[id] || [],
-    }));
-
-    setActiveId(id);
-    setSearch("");
-  });
-
-  connection.on("ReceiveMessage", (message, role, timestamp) => {
-    setMessagesByChat((prev) => {
-      if (!activeId) return prev;
+    connection.on("ReceiveMessage", (message, role, timestamp) => {
+      const currentChatId = activeIdRef.current;
+      if (cancelled || !currentChatId) return;
 
       const nextMessage = {
         id: crypto.randomUUID(),
@@ -223,57 +229,80 @@ useEffect(() => {
         ts: timestamp ? new Date(timestamp).getTime() : Date.now(),
       };
 
-      return {
+      setMessagesByChat((prev) => ({
         ...prev,
-        [activeId]: [...(prev[activeId] || []), nextMessage],
+        [currentChatId]: [...(prev[currentChatId] || []), nextMessage],
+      }));
+
+      if (role !== "user") {
+        setSending(false);
+      }
+    });
+
+    connection.on("Error", (errorMessage) => {
+      const currentChatId = activeIdRef.current;
+      if (cancelled || !currentChatId) return;
+
+      const errorMessageObj = {
+        id: crypto.randomUUID(),
+        role: "ai",
+        type: "text",
+        text: errorMessage || "Something went wrong.",
+        ts: Date.now(),
       };
-    });
 
-    if (role !== "user") {
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [currentChatId]: [...(prev[currentChatId] || []), errorMessageObj],
+      }));
+
       setSending(false);
-    }
-  });
-
-  connection.on("Error", (errorMessage) => {
-    if (!activeId) return;
-
-    const errorMessageObj = {
-      id: crypto.randomUUID(),
-      role: "ai",
-      type: "text",
-      text: errorMessage || "Something went wrong.",
-      ts: Date.now(),
-    };
-
-    setMessagesByChat((prev) => ({
-      ...prev,
-      [activeId]: [...(prev[activeId] || []), errorMessageObj],
-    }));
-
-    setSending(false);
-  });
-
-  connection
-    .start()
-    .then(() => {
-      console.log("SignalR connected");
-      setHubConnected(true);
-    })
-    .catch((error) => {
-      console.error("SignalR connection error:", error);
-      setHubConnected(false);
     });
 
-  connection.onreconnected(() => setHubConnected(true));
-  connection.onreconnecting(() => setHubConnected(false));
-  connection.onclose(() => setHubConnected(false));
+    connection.onreconnecting(() => {
+      if (!cancelled) setHubConnected(false);
+    });
 
-  return () => {
-    connection.stop();
-    connectionRef.current = null;
-    setHubConnected(false);
-  };
-}, [userId, HUB_URL]);
+    connection.onreconnected(() => {
+      if (!cancelled) setHubConnected(true);
+    });
+
+    connection.onclose(() => {
+      if (!cancelled) setHubConnected(false);
+    });
+
+    async function startConnection() {
+      try {
+        await connection.start();
+        if (!cancelled) {
+          console.log("SignalR connected");
+          setHubConnected(true);
+        }
+      } catch (error) {
+        if (
+          !cancelled &&
+          error?.name !== "AbortError"
+        ) {
+          console.error("SignalR connection error:", error);
+          setHubConnected(false);
+        }
+      }
+    }
+
+    startConnection();
+
+    return () => {
+      cancelled = true;
+      connection.stop().catch(() => {});
+      if (connectionRef.current === connection) {
+        connectionRef.current = null;
+      }
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
 
   useEffect(() => {
     const to = setTimeout(() => {
@@ -285,12 +314,16 @@ useEffect(() => {
   }, [activeId]);
 
   useEffect(() => {
-    const to = setTimeout(() => {
+    const id = requestAnimationFrame(() => {
       if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+        messagesEndRef.current.scrollIntoView({ 
+          behavior: "smooth",
+          block: "end",
+        });
       }
-    }, 0);
-    return () => clearTimeout(to);
+    });
+
+    return () => cancelAnimationFrame(id);
   }, [activeId, messagesByChat]);
 
   async function fetchChats() {
@@ -309,10 +342,7 @@ useEffect(() => {
       const normalized = Array.isArray(data) ? data.map(normalizeThread) : [];
 
       setThreads(normalized);
-
-      if (!activeId && normalized.length > 0) {
-        setActiveId(normalized[0].id);
-      }
+      setActiveId((prev) => prev || normalized[0]?.id || null);
     } catch (error) {
       console.error("Error loading chats:", error);
       setThreads([]);
@@ -413,14 +443,12 @@ useEffect(() => {
 
       if (!res.ok) throw new Error("Failed to rename chat");
 
-      const data = await res.json();
-
       setThreads((prev) =>
         prev.map((t) =>
           t.id === chatId
             ? {
                 ...t,
-                title: data?.sessionName || newTitle.trim(),
+                title: newTitle.trim(),
                 updatedAt: Date.now(),
               }
             : t
