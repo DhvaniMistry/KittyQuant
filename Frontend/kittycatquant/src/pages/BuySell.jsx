@@ -24,6 +24,52 @@ const formatDateLabel = (dateStr, mode = "short") => {
   return `${month}/${day}/${year}`;
 };
 
+function predictTrend(data) {
+  if (!data || data.length < 30) return null;
+
+  const last30 = data.slice(-30);
+  const prices = last30.map(d => Number(d.c)).filter(n => Number.isFinite(n));
+
+  if (prices.length < 10) return null;
+
+  const n = prices.length;
+  const x = [...Array(n).keys()];
+  const xMean = x.reduce((a, b) => a + b, 0) / n;
+  const yMean = prices.reduce((a, b) => a + b, 0) / n;
+
+  let numerator = 0;
+  let denominator = 0;
+
+  for (let i = 0; i < n; i++) {
+    numerator += (x[i] - xMean) * (prices[i] - yMean);
+    denominator += (x[i] - xMean) ** 2;
+  }
+
+  const slope = numerator / (denominator || 1);
+
+  const firstAvg = prices.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
+  const lastAvg = prices.slice(-5).reduce((a, b) => a + b, 0) / 5;
+  const momentum = (lastAvg - firstAvg) / firstAvg;
+
+  const variance =
+    prices.reduce((sum, p) => sum + (p - yMean) ** 2, 0) / n;
+  const volatility = Math.sqrt(variance) / yMean;
+
+  const score = slope * 0.6 + momentum * 0.4 - volatility * 0.2;
+
+  let direction = "neutral";
+  if (score > 0.002) direction = "increase";
+  else if (score < -0.002) direction = "decrease";
+
+  const percentChange = ((prices[prices.length - 1] - prices[0]) / prices[0]) * 100;
+
+  return {
+    direction,
+    confidence: Math.min(Math.abs(score) * 100, 100).toFixed(1),
+    percentChange: percentChange.toFixed(2)
+  };
+}
+
 function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
   const [hoverIdx, setHoverIdx] = useState(null);
 
@@ -247,6 +293,7 @@ export default function BuySell() {
   const { learnMode, searchQuery, setSearchQuery } = useOutletContext();
   const [popularStocks, setPopularStocks] = useState([]);
   const [popularLoading, setPopularLoading] = useState(false);
+  const [prediction, setPrediction] = useState(null);
 
   useEffect(() => {
     if (!searchQuery || !searchQuery.trim()) return;
@@ -257,6 +304,13 @@ export default function BuySell() {
       selectStock(symbol);
     }
   }, [searchQuery, selectedStock]);
+
+  useEffect(() => {
+    if (chartData.length >= 30) {
+      const result = predictTrend(chartData);
+      setPrediction(result);
+    }
+  }, [chartData]);
   
   useEffect(() => {
     async function fetchPopularStocks() {
@@ -627,6 +681,66 @@ export default function BuySell() {
                     </div>
                   </div>
                 </LearnHint>
+
+                {prediction && (
+                  <div
+                    style={{
+                      border: "1px solid rgba(255,255,255,.08)",
+                      borderRadius: 16,
+                      background: "rgba(255,255,255,.03)",
+                      padding: "18px 22px",
+                      marginBottom: 20
+                    }}
+                  >
+                    <div style={{
+                      fontSize: 13,
+                      color: "rgba(231,238,252,.6)",
+                      textTransform: "uppercase",
+                      letterSpacing: ".05em",
+                      marginBottom: 8,
+                      fontWeight: 600
+                    }}>
+                      AI Market Insight
+                    </div>
+
+                    <div style={{
+                      fontSize: 16,
+                      lineHeight: 1.6,
+                      color: "rgba(231,238,252,.9)"
+                    }}>
+                      Based on the past <strong>30 days</strong> of price history, stock prices for{" "}
+                      <strong>{selectedStock}</strong> are expected to{" "}
+                      <strong style={{
+                        color: prediction.direction === "increase"
+                          ? "rgba(53,208,127,.95)"
+                          : prediction.direction === "decrease"
+                          ? "rgba(255,107,107,.95)"
+                          : "rgba(231,238,252,.8)"
+                      }}>
+                        {prediction.direction}
+                      </strong>{" "}
+                      by approximately <strong>{prediction.percentChange}%</strong>.
+                      <br />
+                      Based on this, a{" "}
+                      <strong>
+                        {prediction.direction === "increase"
+                          ? "buy"
+                          : prediction.direction === "decrease"
+                          ? "sell"
+                          : "hold"}
+                      </strong>{" "}
+                      strategy may be appropriate.
+                    </div>
+
+                    <div style={{
+                      marginTop: 10,
+                      fontSize: 12,
+                      color: "rgba(231,238,252,.5)"
+                    }}>
+                      Confidence: {prediction.confidence}%
+                    </div>
+                  </div>
+                )}
 
                 <LearnHint
                   enabled={learnMode}
