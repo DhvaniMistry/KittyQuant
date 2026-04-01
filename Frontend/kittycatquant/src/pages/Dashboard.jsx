@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import LearnHint from "../components/LearnHint";import "../styles/dashboard.css";
-import PriceChart from "../components/PriceChart";
+import PriceChart from "../components/PriceChart2";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
@@ -72,7 +72,7 @@ export default function Dashboard() {
   const userId = localStorage.getItem("kcq_userId");
   const token = localStorage.getItem("kcq_token");
   const { learnMode } = useOutletContext();
-
+  
   const [tab, setTab] = useState("portfolio");
 
   // Backend portfolio state
@@ -82,7 +82,7 @@ export default function Dashboard() {
 
   // Quotes & chart state
   const [quotes, setQuotes] = useState([]);
-  const [chartCloses, setChartCloses] = useState([]);
+  const [chartData, setChartData] = useState([]);
   const [quotesLoading, setQuotesLoading] = useState(true);
   const [chartLoading, setChartLoading] = useState(true);
   const [portfolioLoading, setPortfolioLoading] = useState(true);
@@ -92,14 +92,13 @@ export default function Dashboard() {
   const [lastUpdatedChart, setLastUpdatedChart] = useState(null);
   const [lastUpdatedPortfolio, setLastUpdatedPortfolio] = useState(null);
 
+  const [portfolioId, setPortfolioId] = useState(
+    localStorage.getItem("kcq_portfolioId")
+  );
+
   const quotesTimer = useRef(null);
   const chartTimer = useRef(null);
   const portfolioTimer = useRef(null);
-
-  const CHART_SYMBOL = useMemo(() => {
-    const first = holdings?.[0]?.ticker;
-    return first || "AAPL";
-  }, [holdings]);
 
   const WATCHLIST = useMemo(() => {
     const defaults = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA"];
@@ -160,7 +159,10 @@ export default function Dashboard() {
       }
 
       const dto = await res.json();
-      if (dto?.portfolioId) localStorage.setItem("kcq_portfolioId", dto.portfolioId);
+      if (dto?.portfolioId) {
+      localStorage.setItem("kcq_portfolioId", dto.portfolioId);
+      setPortfolioId(dto.portfolioId);
+    }
 
       setCash(typeof dto?.cashBalance === "number" ? dto.cashBalance : 0);
       setHoldingValue(typeof dto?.holdingValue === "number" ? dto.holdingValue : 0);
@@ -212,31 +214,96 @@ export default function Dashboard() {
       setChartLoading(true);
       setError(null);
 
+      if (!portfolioId) {
+        setChartData([]);
+        setLastUpdatedChart(new Date());
+        return;
+      }
+
       const res = await apiGet(
-        `/api/market/bars?symbol=${encodeURIComponent(CHART_SYMBOL)}&tf=1d&limit=365`,
+        `/api/portfolio/snapshot/${encodeURIComponent(portfolioId)}`,
         token
       );
 
       if (!res.ok) {
         const txt = await res.text();
-        throw new Error(`Chart bars ${CHART_SYMBOL} failed (${res.status}): ${txt || "no body"}`);
+        throw new Error(
+          `Portfolio snapshot fetch failed (${res.status}): ${txt || "no body"}`
+        );
       }
 
       const body = await res.json();
-      const bars = Array.isArray(body?.data) ? body.data : [];
-      const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
-      const closes = sorted.map((b) => Number(b.c)).filter((n) => Number.isFinite(n));
+      const points = Array.isArray(body?.data) ? body.data : [];
 
-      setChartCloses(closes);
+      const sorted = [...points].sort(
+        (a, b) => new Date(a.date) - new Date(b.date)
+      );
+
+      const enriched = sorted.map((p, i) => {
+        const snapshotValue = Number(p?.totalValue);
+        const totalSnapshotValue = Number.isFinite(snapshotValue) ? snapshotValue : 0;
+
+        const pctFromApi = Number(p?.portfolioChangePercent);
+        const portfolioChangePercent = Number.isFinite(pctFromApi) ? pctFromApi : 0;
+
+        let dayChange = 0;
+
+        if (Number.isFinite(snapshotValue) && Number.isFinite(pctFromApi)) {
+          const pctDecimal = portfolioChangePercent / 100;
+          const estimatedPrevValue =
+            pctDecimal !== -1 ? totalSnapshotValue / (1 + pctDecimal) : totalSnapshotValue;
+          dayChange = totalSnapshotValue - estimatedPrevValue;
+        } else if (i > 0) {
+          const prevValue = Number(sorted[i - 1]?.totalValue);
+          dayChange = Number.isFinite(prevValue)
+            ? totalSnapshotValue - prevValue
+            : 0;
+        }
+
+        return {
+          date: p?.date || "",
+          totalValue: totalSnapshotValue,
+          dayChange: Number.isFinite(dayChange) ? dayChange : 0,
+          dayChangePct: portfolioChangePercent,
+          holdings: Array.isArray(p?.holdings) ? p.holdings : [],
+          isLive: false,
+        };
+      });
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const lastPoint = enriched[enriched.length - 1];
+      const lastDate = lastPoint?.date || "";
+
+      if (lastDate !== todayStr) {
+        const lastValue = Number.isFinite(lastPoint?.totalValue)
+          ? lastPoint.totalValue
+          : 0;
+
+        const currentValue = Number.isFinite(totalValue) ? totalValue : lastValue;
+        const liveDayChange = currentValue - lastValue;
+        const liveDayChangePct =
+          lastValue !== 0 ? (liveDayChange / lastValue) * 100 : 0;
+
+        enriched.push({
+          date: todayStr,
+          totalValue: currentValue,
+          dayChange: Number.isFinite(liveDayChange) ? liveDayChange : 0,
+          dayChangePct: Number.isFinite(liveDayChangePct) ? liveDayChangePct : 0,
+          holdings: [],
+          isLive: true,
+        });
+      }
+
+      setChartData(enriched);
       setLastUpdatedChart(new Date());
     } catch (e) {
       console.error(e);
       setError(e?.message || String(e));
-      setChartCloses([]);
+      setChartData([]);
     } finally {
       setChartLoading(false);
     }
-  }, [CHART_SYMBOL, token]);
+  }, [portfolioId, token, totalValue]);
 
   useEffect(() => {
     refreshPortfolio();
@@ -256,9 +323,12 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (CHART_SYMBOL) refreshChart();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [CHART_SYMBOL]);
+    if (portfolioId) {
+      refreshChart();
+    } else {
+      setChartData([]);
+    }
+  }, [portfolioId, refreshChart]);
 
   const portfolioRows = useMemo(() => {
     return (holdings || []).map((h) => {
@@ -308,18 +378,18 @@ export default function Dashboard() {
             {quotesLoading ? "Refreshing quotes…" : "Refresh quotes"}
           </button>
           <button className="btn" onClick={refreshChart} disabled={chartLoading}>
-            {chartLoading ? "Refreshing chart…" : `Refresh ${CHART_SYMBOL} chart`}
+            {chartLoading ? "Refreshing chart…" : `Refresh portfolio chart`}
           </button>
         </div>
 
         <LearnHint
           enabled={learnMode}
-          text="This chart shows the recent daily closing prices for the selected stock. It helps you see price trends over time."
+          text="This chart shows how the total value of your portfolio has changed over time using daily portfolio snapshots."
           width={300}>
           <div className="chartCard">
-            <PriceChart data={chartCloses} />
+            <PriceChart data={chartData} />
             <div style={{ padding: "6px 2px 2px", color: "rgba(231,238,252,.55)", fontSize: 12 }}>
-              {CHART_SYMBOL} · daily closes · backend
+              Portfolio value history · daily snapshots
             </div>
           </div>
         </LearnHint>
