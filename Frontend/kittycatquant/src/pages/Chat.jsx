@@ -1,12 +1,14 @@
-// src/pages/KittySayYouDo.jsx
+// src/pages/Chat.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as signalR from "@microsoft/signalr";
 import "../styles/kittychat.css";
 
-const API_BASE = process.env.REACT_APP_POSTMAN_BASE_URL || "";
+const API_BASE = (process.env.REACT_APP_API_BASE_URL || "").replace(/\/$/, "");
+const HUB_URL = process.env.REACT_APP_SIGNALR_CHAT_URL || `${API_BASE}/chat`;
 
 function clampStr(s, n) {
   if (!s) return "";
-  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
 function AvatarPill({ label }) {
@@ -40,6 +42,26 @@ function XIcon({ size = 16 }) {
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function PencilIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M12 20h9"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );
@@ -84,24 +106,34 @@ function ImageIcon({ size = 16 }) {
 }
 
 function normalizeThread(thread) {
+  const messages = Array.isArray(thread?.messages) ? thread.messages : [];
+  const lastMessage = messages[messages.length - 1];
+
   return {
-    id: thread.chatId,
-    title: thread.title || "New chat",
-    updatedAt: thread.updatedAt ? new Date(thread.updatedAt).getTime() : Date.now(),
+    id: thread?.id ?? crypto.randomUUID(),
+    title: thread?.sessionName || "New chat",
+    updatedAt: lastMessage?.timestamp
+      ? new Date(lastMessage.timestamp).getTime()
+      : Date.now(),
   };
 }
 
 function normalizeMessage(message) {
+  const rawRole = String(message?.role || "").toLowerCase();
+  const role = rawRole === "user" ? "you" : "ai";
+
   return {
-    id: message.id || crypto.randomUUID(),
-    role: message.sender === "user" ? "you" : "ai",
-    type: "text",
-    text: message.text || "",
-    ts: message.timestamp ? new Date(message.timestamp).getTime() : Date.now(),
+    id: message?.id || crypto.randomUUID(),
+    role,
+    type: message?.type === "image" ? "image" : "text",
+    text: message?.message || message?.text || "",
+    imageUrl: message?.imageUrl || "",
+    caption: message?.caption || "",
+    ts: message?.timestamp ? new Date(message.timestamp).getTime() : Date.now(),
   };
 }
 
-export default function KittySayYouDo() {
+export default function Chat() {
   const [threads, setThreads] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messagesByChat, setMessagesByChat] = useState({});
@@ -110,19 +142,166 @@ export default function KittySayYouDo() {
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [hubConnected, setHubConnected] = useState(false);
 
+  const connectionRef = useRef(null);
   const messagesEndRef = useRef(null);
   const messagesWrapRef = useRef(null);
+  const activeIdRef = useRef(null);
+
+  const user = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("kcq_user") || "{}");
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const userId = localStorage.getItem("kcq_userId") || user.userId || null;
+
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === activeId) || null,
+    [threads, activeId]
+  );
+
+  const activeMessages = messagesByChat[activeId] || [];
+
 
   useEffect(() => {
     fetchChats();
-    // eslint-disable-next-line
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   useEffect(() => {
     if (activeId) {
       fetchChatMessages(activeId);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    let cancelled = false;
+
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(HUB_URL, {
+        transport: signalR.HttpTransportType.LongPolling,
+      })
+      .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Information)
+      .build();
+
+    connectionRef.current = connection;
+
+    connection.on("ChatCreated", (id, sessionName) => {
+      if (cancelled) return;
+
+      const newThread = {
+        id,
+        title: sessionName || "New chat",
+        updatedAt: Date.now(),
+      };
+
+      setThreads((prev) => {
+        const exists = prev.some((t) => t.id === id);
+        return exists ? prev : [newThread, ...prev];
+      });
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [id]: prev[id] || [],
+      }));
+
+      setActiveId(id);
+      setSearch("");
+    });
+
+    connection.on("ReceiveMessage", (message, role, timestamp) => {
+      const currentChatId = activeIdRef.current;
+      if (cancelled || !currentChatId) return;
+
+      const nextMessage = {
+        id: crypto.randomUUID(),
+        role: role === "user" ? "you" : "ai",
+        type: "text",
+        text: message || "",
+        ts: timestamp ? new Date(timestamp).getTime() : Date.now(),
+      };
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [currentChatId]: [...(prev[currentChatId] || []), nextMessage],
+      }));
+
+      if (role !== "user") {
+        setSending(false);
+      }
+    });
+
+    connection.on("Error", (errorMessage) => {
+      const currentChatId = activeIdRef.current;
+      if (cancelled || !currentChatId) return;
+
+      const errorMessageObj = {
+        id: crypto.randomUUID(),
+        role: "ai",
+        type: "text",
+        text: errorMessage || "Something went wrong.",
+        ts: Date.now(),
+      };
+
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [currentChatId]: [...(prev[currentChatId] || []), errorMessageObj],
+      }));
+
+      setSending(false);
+    });
+
+    connection.onreconnecting(() => {
+      if (!cancelled) setHubConnected(false);
+    });
+
+    connection.onreconnected(() => {
+      if (!cancelled) setHubConnected(true);
+    });
+
+    connection.onclose(() => {
+      if (!cancelled) setHubConnected(false);
+    });
+
+    async function startConnection() {
+      try {
+        await connection.start();
+        if (!cancelled) {
+          console.log("SignalR connected");
+          setHubConnected(true);
+        }
+      } catch (error) {
+        if (
+          !cancelled &&
+          error?.name !== "AbortError"
+        ) {
+          console.error("SignalR connection error:", error);
+          setHubConnected(false);
+        }
+      }
+    }
+
+    startConnection();
+
+    return () => {
+      cancelled = true;
+      connection.stop().catch(() => {});
+      if (connectionRef.current === connection) {
+        connectionRef.current = null;
+      }
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    activeIdRef.current = activeId;
   }, [activeId]);
 
   useEffect(() => {
@@ -135,28 +314,35 @@ export default function KittySayYouDo() {
   }, [activeId]);
 
   useEffect(() => {
-    const to = setTimeout(() => {
+    const id = requestAnimationFrame(() => {
       if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+        messagesEndRef.current.scrollIntoView({ 
+          behavior: "smooth",
+          block: "end",
+        });
       }
-    }, 0);
-    return () => clearTimeout(to);
+    });
+
+    return () => cancelAnimationFrame(id);
   }, [activeId, messagesByChat]);
 
   async function fetchChats() {
+    if (!userId) {
+      setThreads([]);
+      setLoadingThreads(false);
+      return;
+    }
+
     setLoadingThreads(true);
     try {
-      const res = await fetch(`${API_BASE}/chats`);
+      const res = await fetch(`${API_BASE}/api/chat/${userId}`);
       if (!res.ok) throw new Error("Failed to load chats");
 
       const data = await res.json();
       const normalized = Array.isArray(data) ? data.map(normalizeThread) : [];
 
       setThreads(normalized);
-
-      if (!activeId && normalized.length > 0) {
-        setActiveId(normalized[0].id);
-      }
+      setActiveId((prev) => prev || normalized[0]?.id || null);
     } catch (error) {
       console.error("Error loading chats:", error);
       setThreads([]);
@@ -166,9 +352,11 @@ export default function KittySayYouDo() {
   }
 
   async function fetchChatMessages(chatId) {
+    if (!userId || !chatId) return;
+
     setLoadingMessages(true);
     try {
-      const res = await fetch(`${API_BASE}/chats/${chatId}`);
+      const res = await fetch(`${API_BASE}/api/chat/${userId}/${chatId}`);
       if (!res.ok) throw new Error("Failed to load chat messages");
 
       const data = await res.json();
@@ -180,6 +368,19 @@ export default function KittySayYouDo() {
         ...prev,
         [chatId]: normalizedMessages,
       }));
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === chatId
+            ? {
+                ...t,
+                title: data?.sessionName || t.title,
+                updatedAt:
+                  normalizedMessages[normalizedMessages.length - 1]?.ts || t.updatedAt,
+              }
+            : t
+        )
+      );
     } catch (error) {
       console.error("Error loading messages:", error);
       setMessagesByChat((prev) => ({
@@ -192,33 +393,22 @@ export default function KittySayYouDo() {
   }
 
   async function newChat() {
+    if (!userId || !connectionRef.current || connectionRef.current.state !== signalR.HubConnectionState.Connected) {
+      return;
+    }
+
     try {
-      const res = await fetch(`${API_BASE}/chats`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "New chat" }),
-      });
-
-      if (!res.ok) throw new Error("Failed to create chat");
-
-      const data = await res.json();
-      const newThread = normalizeThread(data);
-
-      setThreads((prev) => [newThread, ...prev]);
-      setMessagesByChat((prev) => ({
-        ...prev,
-        [newThread.id]: [],
-      }));
-      setActiveId(newThread.id);
-      setSearch("");
+      await connectionRef.current.invoke("CreateChat", userId, "New chat");
     } catch (error) {
       console.error("Error creating chat:", error);
     }
   }
 
   async function deleteChat(id) {
+    if (!userId || !id) return;
+
     try {
-      const res = await fetch(`${API_BASE}/chats/${id}`, {
+      const res = await fetch(`${API_BASE}/api/chat/${userId}/${id}`, {
         method: "DELETE",
       });
 
@@ -241,9 +431,46 @@ export default function KittySayYouDo() {
     }
   }
 
+  async function renameChat(chatId, newTitle) {
+    if (!userId || !chatId || !newTitle?.trim()) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/chat/${userId}/${chatId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newTitle.trim()),
+      });
+
+      if (!res.ok) throw new Error("Failed to rename chat");
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === chatId
+            ? {
+                ...t,
+                title: newTitle.trim(),
+                updatedAt: Date.now(),
+              }
+            : t
+        )
+      );
+    } catch (error) {
+      console.error("Error renaming chat:", error);
+    }
+  }
+
   async function send() {
     const text = draft.trim();
-    if (!text || !activeId) return;
+    const connection = connectionRef.current;
+
+    if (
+      !text ||
+      !activeId ||
+      !connection ||
+      connection.state !== signalR.HubConnectionState.Connected
+    ) {
+      return;
+    }
 
     const optimisticUserMessage = {
       id: crypto.randomUUID(),
@@ -252,6 +479,9 @@ export default function KittySayYouDo() {
       text,
       ts: Date.now(),
     };
+
+    const shouldRename = activeThread?.title === "New chat";
+    const nextTitle = shouldRename ? clampStr(text, 28) : activeThread?.title;
 
     setDraft("");
     setSending(true);
@@ -266,50 +496,19 @@ export default function KittySayYouDo() {
         t.id === activeId
           ? {
               ...t,
-              title: t.title === "New chat" ? clampStr(text, 28) : t.title,
+              title: nextTitle,
               updatedAt: Date.now(),
             }
           : t
       )
     );
 
+    if (shouldRename) {
+      renameChat(activeId, nextTitle);
+    }
+
     try {
-      const res = await fetch(`${API_BASE}/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chatId: activeId,
-          message: text,
-        }),
-      });
-
-      if (!res.ok) throw new Error("Failed to send message");
-
-      const data = await res.json();
-
-      const aiMessage = {
-        id: crypto.randomUUID(),
-        role: "ai",
-        type: "text",
-        text: data.reply || "No response received.",
-        ts: data.timestamp ? new Date(data.timestamp).getTime() : Date.now(),
-      };
-
-      setMessagesByChat((prev) => ({
-        ...prev,
-        [activeId]: [...(prev[activeId] || []), aiMessage],
-      }));
-
-      setThreads((prev) =>
-        prev.map((t) =>
-          t.id === activeId
-            ? {
-                ...t,
-                updatedAt: Date.now(),
-              }
-            : t
-        )
-      );
+      await connection.invoke("SendMessage", userId, activeId, text);
     } catch (error) {
       console.error("Error sending message:", error);
 
@@ -325,12 +524,12 @@ export default function KittySayYouDo() {
         ...prev,
         [activeId]: [...(prev[activeId] || []), errorMessage],
       }));
-    } finally {
+
       setSending(false);
     }
   }
 
-  async function generateImage() {
+  function generateImage() {
     const aiImageMessage = {
       id: crypto.randomUUID(),
       role: "ai",
@@ -353,13 +552,6 @@ export default function KittySayYouDo() {
       send();
     }
   }
-
-  const activeThread = useMemo(
-    () => threads.find((t) => t.id === activeId) || null,
-    [threads, activeId]
-  );
-
-  const activeMessages = messagesByChat[activeId] || [];
 
   const filteredThreads = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -385,7 +577,12 @@ export default function KittySayYouDo() {
       <div className="kcqChatHeader">
         <div>
           <div className="title">KittyAI</div>
-          <div className="sub">{headerUpdated}</div>
+          <div className="sub">
+            {headerUpdated}
+            <span style={{ marginLeft: 12, opacity: 0.7 }}>
+              {hubConnected ? "Live" : "Offline"}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -396,6 +593,7 @@ export default function KittySayYouDo() {
               className="kcqVioletBtn"
               style={{ width: "100%", justifyContent: "center", display: "inline-flex" }}
               onClick={newChat}
+              disabled={!hubConnected}
             >
               + New chat
             </button>
@@ -471,27 +669,54 @@ export default function KittySayYouDo() {
                         {clampStr(t.title || "Chat", 22)}
                       </div>
 
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteChat(t.id);
-                        }}
-                        title="Delete chat"
-                        style={{
-                          width: 30,
-                          height: 30,
-                          borderRadius: 10,
-                          border: "1px solid rgba(255,255,255,.10)",
-                          background: "rgba(255,255,255,.04)",
-                          color: "rgba(231,238,252,.75)",
-                          display: "grid",
-                          placeItems: "center",
-                          cursor: "pointer",
-                          flex: "0 0 auto",
-                        }}
-                      >
-                        <XIcon />
-                      </button>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const newName = window.prompt("Rename chat", t.title);
+                            if (newName?.trim()) {
+                              renameChat(t.id, newName.trim());
+                            }
+                          }}
+                          title="Rename chat"
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 10,
+                            border: "1px solid rgba(255,255,255,.10)",
+                            background: "rgba(255,255,255,.04)",
+                            color: "rgba(231,238,252,.75)",
+                            display: "grid",
+                            placeItems: "center",
+                            cursor: "pointer",
+                            flex: "0 0 auto",
+                          }}
+                        >
+                          <PencilIcon />
+                        </button>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteChat(t.id);
+                          }}
+                          title="Delete chat"
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 10,
+                            border: "1px solid rgba(255,255,255,.10)",
+                            background: "rgba(255,255,255,.04)",
+                            color: "rgba(231,238,252,.75)",
+                            display: "grid",
+                            placeItems: "center",
+                            cursor: "pointer",
+                            flex: "0 0 auto",
+                          }}
+                        >
+                          <XIcon />
+                        </button>
+                      </div>
                     </div>
 
                     <div style={{ marginTop: 8, color: "rgba(231,238,252,.55)", fontSize: 12 }}>
@@ -606,10 +831,13 @@ export default function KittySayYouDo() {
               <button
                 className="kcqVioletBtn"
                 onClick={send}
-                disabled={!draft.trim() || sending || !activeId}
+                disabled={!draft.trim() || sending || !activeId || !hubConnected}
                 style={{
-                  opacity: draft.trim() && !sending ? 1 : 0.55,
-                  cursor: draft.trim() && !sending ? "pointer" : "not-allowed",
+                  opacity: draft.trim() && !sending && activeId && hubConnected ? 1 : 0.55,
+                  cursor:
+                    draft.trim() && !sending && activeId && hubConnected
+                      ? "pointer"
+                      : "not-allowed",
                 }}
               >
                 {sending ? "Sending..." : "Send"}
@@ -618,16 +846,18 @@ export default function KittySayYouDo() {
 
             <div className="kcqComposerBottomRow">
               <div className="kcqComposerActions">
-                <button className="kcqGhostBtn" onClick={generateImage}>
+                <button className="kcqGhostBtn" onClick={generateImage} disabled={!activeId}>
                   <ImageIcon /> Image
                 </button>
-                <button className="kcqGhostBtn">
+                <button className="kcqGhostBtn" disabled>
                   + File
                 </button>
               </div>
 
               <div className="kcqComposerHint">
-                Enter to send · Shift+Enter for new line
+                {hubConnected
+                  ? "Enter to send · Shift+Enter for new line"
+                  : "Chat connection offline"}
               </div>
             </div>
           </div>

@@ -445,7 +445,10 @@ export default function BuySell() {
       const bars = Array.isArray(body?.data) ? body.data : [];
       const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
 
-      setChartData(sorted);
+      setChartData(sorted); // ✅ keep date + close
+      console.log("last bar raw:", sorted[sorted.length - 1]);
+      console.log("last bar parsed:", new Date(sorted[sorted.length - 1]?.t).toString());
+      console.log("last bar iso:", new Date(sorted[sorted.length - 1]?.t).toISOString());
     } catch (err) {
       console.error("Error fetching chart data:", err);
       setChartData([]);
@@ -681,8 +684,7 @@ export default function BuySell() {
                 <LearnHint
                   enabled={learnMode}
                   text="This chart shows historical price movement for the selected stock across the chosen time period."
-                  width={320}
-                >
+                  width={320}>
                   <div className="chartCard" style={{ marginBottom: 20 }}>
                     <DetailedChart
                       data={chartData}
@@ -803,19 +805,16 @@ export default function BuySell() {
                       <LearnHint
                         enabled={learnMode}
                         text="Choose Buy to purchase shares or Sell to sell shares you already own."
-                        width={260}
-                      >
+                        width={260}>
                         <div className="tabs" style={{ margin: 0 }}>
                           <div
                             className={`tab ${orderType === "buy" ? "active" : ""}`}
-                            onClick={() => setOrderType("buy")}
-                          >
+                            onClick={() => setOrderType("buy")}>
                             Buy
                           </div>
                           <div
                             className={`tab ${orderType === "sell" ? "active" : ""}`}
-                            onClick={() => setOrderType("sell")}
-                          >
+                            onClick={() => setOrderType("sell")}>
                             Sell
                           </div>
                         </div>
