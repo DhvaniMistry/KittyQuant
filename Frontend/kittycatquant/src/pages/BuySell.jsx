@@ -4,14 +4,25 @@ import LearnHint from "../components/LearnHint";
 // import { useOutletContext } from "react-router-dom";
 import "../styles/dashboard.css";  
 
-const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; // set this in your .env (e.g. http://coms-4020-031.class.las.iastate.edu:8080)
-const POST_BASE = process.env.REACT_APP_POSTMAN_BASE_URL || "";
-
+const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; 
 
 const money = (n) =>
   typeof n === "number"
     ? n.toLocaleString(undefined, { style: "currency", currency: "USD" })
     : "—";
+
+const formatDateLabel = (dateStr, mode = "short") => {
+  if (!dateStr) return "";
+
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const monthNamesShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  if (mode === "short") {
+    return `${monthNamesShort[month - 1]} ${day}`;
+  }
+
+  return `${month}/${day}/${year}`;
+};
 
 function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
   const [hoverIdx, setHoverIdx] = useState(null);
@@ -137,7 +148,7 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
 
         {/* X axis ticks + labels */}
         {xTicks.map((p, idx) => {
-          const label = new Date(p.t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          const label = formatDateLabel(p.t, "short");
           const yAxis = padding.top + chartHeight;
           return (
             <g key={idx}>
@@ -212,7 +223,7 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
       {hover && (
         <div style={{ marginTop: 8, textAlign: "center", fontSize: 12, color: "rgba(231,238,252,.75)" }}>
           <span style={{ marginRight: 12 }}>
-            {new Date(hover.t).toLocaleDateString()}
+            {formatDateLabel(hover.t, "full")}
           </span>
           <span style={{ fontWeight: 700 }}>
             {money(hover.c)}
@@ -233,33 +244,30 @@ export default function BuySell() {
   const [shares, setShares] = useState(1);
   const [orderMode, setOrderMode] = useState("shares"); 
   const [timePeriod, setTimePeriod] = useState("1month"); 
-  const { learnMode } = useOutletContext();
-  // const { searchQuery } = useOutletContext();
+  const { learnMode, searchQuery, setSearchQuery } = useOutletContext();
   const [popularStocks, setPopularStocks] = useState([]);
   const [popularLoading, setPopularLoading] = useState(false);
 
-  // useEffect(() => {
-  //   if (!searchQuery || !searchQuery.trim()) return;
+  useEffect(() => {
+    if (!searchQuery || !searchQuery.trim()) return;
 
-  //   const symbol = searchQuery.trim().toUpperCase();
+    const symbol = searchQuery.trim().toUpperCase();
 
-  //   if (symbol && symbol !== selectedStock) {
-  //     selectStock(symbol);
-  //   }
-  // }, [searchQuery, selectedStock]);
-
-  // Fetch stock data when selected
+    if (symbol && symbol !== selectedStock) {
+      selectStock(symbol);
+    }
+  }, [searchQuery, selectedStock]);
   
   useEffect(() => {
     async function fetchPopularStocks() {
       setPopularLoading(true);
       try {
-        const res = await fetch(`${POST_BASE}/stocks`);
+        const res = await fetch(`${API_BASE}/api/symbols`);
         if (!res.ok) throw new Error("Failed to fetch popular stocks");
 
         const data = await res.json();
 
-        const mappedStocks = (data.stocks || []).map((stock) => ({
+        const mappedStocks = (data || []).map((stock) => ({
           symbol: stock.ticker,
           name: stock.name,
         }));
@@ -370,6 +378,9 @@ export default function BuySell() {
       const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
 
       setChartData(sorted); // ✅ keep date + close
+      console.log("last bar raw:", sorted[sorted.length - 1]);
+      console.log("last bar parsed:", new Date(sorted[sorted.length - 1]?.t).toString());
+      console.log("last bar iso:", new Date(sorted[sorted.length - 1]?.t).toISOString());
     } catch (err) {
       console.error("Error fetching chart data:", err);
       setChartData([]);
@@ -478,20 +489,43 @@ export default function BuySell() {
 
   return (
     <div className="main">
+      {selectedStock && (
+        <>
+          <div style={{ marginBottom: 20 }}>
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      setSelectedStock(null);
+                      setStockData(null);
+                      setChartData([]);
+                      setSearchQuery("");
+                    }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "10px 16px",
+                      fontSize: 14,
+                      fontWeight: 600,
+                    }}
+                  >
+                    ← Back
+                  </button>
+          </div>
 
-        {selectedStock && (
           <div>
             {loading ? (
               <div style={{ textAlign: "center", padding: "60px 20px" }}>
-                <div style={{ 
-                  width: 40, 
-                  height: 40, 
-                  border: "3px solid rgba(255,255,255,.1)", 
-                  borderTop: "3px solid rgba(53,208,127,.95)",
-                  borderRadius: "50%",
-                  margin: "0 auto 16px",
-                  animation: "spin 1s linear infinite"
-                }}></div>
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    border: "3px solid rgba(255,255,255,.1)",
+                    borderTop: "3px solid rgba(53,208,127,.95)",
+                    borderRadius: "50%",
+                    margin: "0 auto 16px",
+                    animation: "spin 1s linear infinite"
+                  }}></div>
                 <p style={{ color: "rgba(231,238,252,.65)" }}>Loading {selectedStock} data...</p>
               </div>
             ) : (
@@ -580,8 +614,7 @@ export default function BuySell() {
                 <LearnHint
                   enabled={learnMode}
                   text="This chart shows historical price movement for the selected stock across the chosen time period."
-                  width={320}
-                >
+                  width={320}>
                   <div className="chartCard" style={{ marginBottom: 20 }}>
                     <DetailedChart 
                       data={chartData} 
@@ -598,8 +631,7 @@ export default function BuySell() {
                 <LearnHint
                   enabled={learnMode}
                   text="This is the order entry panel where you choose whether to buy or sell, enter shares or dollars, and review the estimated trade value."
-                  width={340}
-                >
+                  width={340}>
                   <div style={{
                     border: "1px solid rgba(255,255,255,.08)",
                     borderRadius: 16,
@@ -614,19 +646,16 @@ export default function BuySell() {
                       <LearnHint
                         enabled={learnMode}
                         text="Choose Buy to purchase shares or Sell to sell shares you already own."
-                        width={260}
-                      >
+                        width={260}>
                         <div className="tabs" style={{ margin: 0 }}>
                           <div 
                             className={`tab ${orderType === "buy" ? "active" : ""}`}
-                            onClick={() => setOrderType("buy")}
-                          >
+                            onClick={() => setOrderType("buy")}>
                             Buy
                           </div>
                           <div 
                             className={`tab ${orderType === "sell" ? "active" : ""}`}
-                            onClick={() => setOrderType("sell")}
-                          >
+                            onClick={() => setOrderType("sell")}>
                             Sell
                           </div>
                         </div>
@@ -800,7 +829,8 @@ export default function BuySell() {
               </>
             )}
           </div>
-        )}
+        </>
+      )}
 
         {/* Curent popular options but can change later */}
         {!selectedStock && (
