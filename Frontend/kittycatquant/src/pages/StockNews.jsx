@@ -210,8 +210,8 @@ export default function StockNews() {
       console.log("Fetching headlines from:", url);
       // const res = await fetch(url);
       const res = await fetch(url);
-      const text = await res.text();
-      console.log(text);
+      // const text = await res.text();
+      // console.log(text);
       const data = await res.json();
 
       if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
