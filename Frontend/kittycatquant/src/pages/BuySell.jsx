@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
 import { useOutletContext } from "react-router-dom";
 import LearnHint from "../components/LearnHint";
-// import { useOutletContext } from "react-router-dom";
-import "../styles/dashboard.css";  
+import "../styles/dashboard.css";
 
-const API_BASE = process.env.REACT_APP_API_BASE_URL || ""; 
+const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 
 const money = (n) =>
   typeof n === "number"
@@ -15,7 +14,10 @@ const formatDateLabel = (dateStr, mode = "short") => {
   if (!dateStr) return "";
 
   const [year, month, day] = dateStr.split("-").map(Number);
-  const monthNamesShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthNamesShort = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  ];
 
   if (mode === "short") {
     return `${monthNamesShort[month - 1]} ${day}`;
@@ -23,6 +25,53 @@ const formatDateLabel = (dateStr, mode = "short") => {
 
   return `${month}/${day}/${year}`;
 };
+
+function predictTrend(data) {
+  if (!data || data.length < 30) return null;
+
+  const last30 = data.slice(-30);
+  const prices = last30.map((d) => Number(d.c)).filter((n) => Number.isFinite(n));
+
+  if (prices.length < 10) return null;
+
+  const n = prices.length;
+  const x = [...Array(n).keys()];
+  const xMean = x.reduce((a, b) => a + b, 0) / n;
+  const yMean = prices.reduce((a, b) => a + b, 0) / n;
+
+  let numerator = 0;
+  let denominator = 0;
+
+  for (let i = 0; i < n; i++) {
+    numerator += (x[i] - xMean) * (prices[i] - yMean);
+    denominator += (x[i] - xMean) ** 2;
+  }
+
+  const slope = numerator / (denominator || 1);
+
+  const firstAvg = prices.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
+  const lastAvg = prices.slice(-5).reduce((a, b) => a + b, 0) / 5;
+  const momentum = (lastAvg - firstAvg) / firstAvg;
+
+  const variance =
+    prices.reduce((sum, p) => sum + (p - yMean) ** 2, 0) / n;
+  const volatility = Math.sqrt(variance) / yMean;
+
+  const score = slope * 0.6 + momentum * 0.4 - volatility * 0.2;
+
+  let direction = "neutral";
+  if (score > 0.002) direction = "increase";
+  else if (score < -0.002) direction = "decrease";
+
+  const percentChange =
+    ((prices[prices.length - 1] - prices[0]) / prices[0]) * 100;
+
+  return {
+    direction,
+    confidence: Math.min(Math.abs(score) * 100, 100).toFixed(1),
+    percentChange: percentChange.toFixed(2),
+  };
+}
 
 function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
   const [hoverIdx, setHoverIdx] = useState(null);
@@ -40,25 +89,29 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
   const padding = { top: 20, right: 20, bottom: 46, left: 60 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
-  
-  const closes = data.map(d => Number(d.c)).filter(n => Number.isFinite(n));
+
+  const closes = data.map((d) => Number(d.c)).filter((n) => Number.isFinite(n));
   const min = Math.min(...closes);
   const max = Math.max(...closes);
   const range = max - min || 1;
 
   const coords = data.map((d, i) => {
     const x = padding.left + (i / (data.length - 1)) * chartWidth;
-    const y = padding.top + chartHeight - ((Number(d.c) - min) / range) * chartHeight;
+    const y =
+      padding.top + chartHeight - ((Number(d.c) - min) / range) * chartHeight;
     return { i, x, y, t: d.t, c: Number(d.c) };
   });
 
-  const points = coords.map(p => `${p.x},${p.y}`).join(" ");
+  const points = coords.map((p) => `${p.x},${p.y}`).join(" ");
 
   function onMove(e) {
     const rect = e.currentTarget.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
 
-    const clampedX = Math.max(padding.left, Math.min(width - padding.right, mouseX));
+    const clampedX = Math.max(
+      padding.left,
+      Math.min(width - padding.right, mouseX)
+    );
     const ratio = (clampedX - padding.left) / chartWidth;
     const idx = Math.round(ratio * (data.length - 1));
 
@@ -80,10 +133,9 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
     { label: "1W", value: "1week" },
     { label: "1M", value: "1month" },
     { label: "1Y", value: "1year" },
-    { label: "ALL", value: "all" }
+    { label: "ALL", value: "all" },
   ];
 
-  // x-axis ticks (5 ticks)
   const tickCount = 5;
   const xTicks = Array.from({ length: tickCount }, (_, k) => {
     const idx = Math.round((k / (tickCount - 1)) * (coords.length - 1));
@@ -92,7 +144,14 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 16,
+        }}
+      >
         <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{symbol}</h3>
         <div style={{ display: "flex", gap: 8 }}>
           {timePeriods.map((period) => (
@@ -108,7 +167,10 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
         </div>
       </div>
 
-      <div className={isPositive ? "pos" : "neg"} style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>
+      <div
+        className={isPositive ? "pos" : "neg"}
+        style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}
+      >
         {isPositive ? "+" : ""}
         {money(priceChange)} ({((priceChange / firstPrice) * 100).toFixed(2)}%)
       </div>
@@ -120,7 +182,6 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
         onMouseMove={onMove}
         onMouseLeave={onLeave}
       >
-        {/* Y grid lines + labels */}
         {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
           const y = padding.top + chartHeight * (1 - ratio);
           return (
@@ -146,7 +207,6 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
           );
         })}
 
-        {/* X axis ticks + labels */}
         {xTicks.map((p, idx) => {
           const label = formatDateLabel(p.t, "short");
           const yAxis = padding.top + chartHeight;
@@ -202,7 +262,6 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
           strokeLinejoin="round"
         />
 
-        {/* Hover crosshair */}
         {hover && (
           <>
             <line
@@ -219,34 +278,36 @@ function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
         )}
       </svg>
 
-      {/* Tooltip (simple, below chart) */}
       {hover && (
-        <div style={{ marginTop: 8, textAlign: "center", fontSize: 12, color: "rgba(231,238,252,.75)" }}>
-          <span style={{ marginRight: 12 }}>
-            {formatDateLabel(hover.t, "full")}
-          </span>
-          <span style={{ fontWeight: 700 }}>
-            {money(hover.c)}
-          </span>
+        <div
+          style={{
+            marginTop: 8,
+            textAlign: "center",
+            fontSize: 12,
+            color: "rgba(231,238,252,.75)",
+          }}
+        >
+          <span style={{ marginRight: 12 }}>{formatDateLabel(hover.t, "full")}</span>
+          <span style={{ fontWeight: 700 }}>{money(hover.c)}</span>
         </div>
       )}
     </div>
   );
 }
 
-
 export default function BuySell() {
   const [selectedStock, setSelectedStock] = useState(null);
   const [stockData, setStockData] = useState(null);
   const [chartData, setChartData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [orderType, setOrderType] = useState("buy"); 
+  const [orderType, setOrderType] = useState("buy");
   const [shares, setShares] = useState(1);
-  const [orderMode, setOrderMode] = useState("shares"); 
-  const [timePeriod, setTimePeriod] = useState("1month"); 
+  const [orderMode, setOrderMode] = useState("shares");
+  const [timePeriod, setTimePeriod] = useState("1month");
   const { learnMode, searchQuery, setSearchQuery } = useOutletContext();
   const [popularStocks, setPopularStocks] = useState([]);
   const [popularLoading, setPopularLoading] = useState(false);
+  const [prediction, setPrediction] = useState(null);
 
   useEffect(() => {
     if (!searchQuery || !searchQuery.trim()) return;
@@ -257,7 +318,16 @@ export default function BuySell() {
       selectStock(symbol);
     }
   }, [searchQuery, selectedStock]);
-  
+
+  useEffect(() => {
+    if (chartData.length >= 30) {
+      const result = predictTrend(chartData);
+      setPrediction(result);
+    } else {
+      setPrediction(null);
+    }
+  }, [chartData]);
+
   useEffect(() => {
     async function fetchPopularStocks() {
       setPopularLoading(true);
@@ -283,17 +353,14 @@ export default function BuySell() {
 
     fetchPopularStocks();
   }, []);
-  
+
   async function selectStock(symbol) {
     setSelectedStock(symbol);
     setLoading(true);
-    setTimePeriod("1month"); // Reset to default time period
+    setTimePeriod("1month");
 
     try {
-      // Fetch current snapshot & small history (use backend)
       await fetchSnapshotAndSetStockData(symbol);
-
-      // Fetch chart data (from backend)
       await fetchChartData(symbol, "1month");
     } catch (error) {
       console.error("Error fetching stock data:", error);
@@ -302,21 +369,19 @@ export default function BuySell() {
     }
   }
 
-  // helper: map period to a numeric limit for backend
   function mapPeriodToLimit(period) {
-    return period === "1week" ? 7
-        : period === "1month" ? 30
-        : period === "1year" ? 365
-        : period === "all" ? 2000
-        : 30;
+    return period === "1week"
+      ? 7
+      : period === "1month"
+      ? 30
+      : period === "1year"
+      ? 365
+      : period === "all"
+      ? 2000
+      : 30;
   }
 
-  /**
-   * Fetch snapshot (latest price + change + volume) using backend bars endpoint.
-   * We request 2 bars so we can compute today's change vs previous close.
-   */
   async function fetchSnapshotAndSetStockData(symbol) {
-    
     try {
       if (!symbol) return;
 
@@ -328,6 +393,7 @@ export default function BuySell() {
         setStockData(null);
         return;
       }
+
       const body = await res.json();
       const bars = Array.isArray(body?.data) ? body.data : [];
 
@@ -335,28 +401,32 @@ export default function BuySell() {
         setStockData(null);
         return;
       }
-      const sorted = [...bars].slice().sort((a, b) => new Date(a.t) - new Date(b.t));
+
+      const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
       const latest = sorted[sorted.length - 1];
       const prev = sorted.length > 1 ? sorted[sorted.length - 2] : null;
 
       const price = Number(latest.c ?? latest.close ?? latest.Close);
       const prevPrice = prev ? Number(prev.c ?? prev.close ?? prev.Close) : null;
-      const change = (prevPrice != null && Number.isFinite(prevPrice)) ? price - prevPrice : 0;
-      const changePct = (prevPrice != null && Number.isFinite(prevPrice) && prevPrice !== 0) ? (change / prevPrice) * 100 : 0;
+      const change =
+        prevPrice != null && Number.isFinite(prevPrice) ? price - prevPrice : 0;
+      const changePct =
+        prevPrice != null && Number.isFinite(prevPrice) && prevPrice !== 0
+          ? (change / prevPrice) * 100
+          : 0;
       const volume = Number(latest.v ?? latest.volume ?? latest.Volume) || null;
 
       setStockData({
         price,
         change,
         changePct,
-        volume
+        volume,
       });
     } catch (err) {
       console.error("Error fetching snapshot:", err);
       setStockData(null);
     }
   }
-
 
   async function fetchChartData(symbol, period) {
     try {
@@ -373,8 +443,6 @@ export default function BuySell() {
 
       const body = await res.json();
       const bars = Array.isArray(body?.data) ? body.data : [];
-
-      // ensure ascending by date
       const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
 
       setChartData(sorted); // ✅ keep date + close
@@ -387,15 +455,12 @@ export default function BuySell() {
     }
   }
 
-
-  // Handle time period change
   function handleTimePeriodChange(period) {
     setTimePeriod(period);
     if (selectedStock) {
       fetchChartData(selectedStock, period);
     }
   }
-
 
   async function executeOrder() {
     if (!selectedStock || !stockData) {
@@ -418,7 +483,7 @@ export default function BuySell() {
         } else {
           const portfolios = await pRes.json();
           if (Array.isArray(portfolios) && portfolios.length > 0) {
-            portfolioId = portfolios[0].portfolioId || portfolios[0].portfolioId || portfolios[0].portfolioId; // defensive
+            portfolioId = portfolios[0].portfolioId;
             if (portfolioId) localStorage.setItem("kcq_portfolioId", portfolioId);
           }
         }
@@ -438,20 +503,20 @@ export default function BuySell() {
       portfolioId,
       ticker: selectedStock,
       quantity: qty,
-      tradeType: orderType === "buy" ? "BUY" : "SELL"
+      tradeType: orderType === "buy" ? "BUY" : "SELL",
     };
 
     try {
       const token = localStorage.getItem("kcq_token");
       const headers = {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
       const res = await fetch(`${API_BASE}/trade`, {
         method: "POST",
         headers,
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -469,48 +534,49 @@ export default function BuySell() {
       }
 
       let result = null;
-      try { result = await res.json(); } catch (e) { /* maybe empty body */ }
+      try {
+        result = await res.json();
+      } catch (e) {}
 
       alert(`${orderType === "buy" ? "Buy" : "Sell"} order executed successfully!`);
       console.log("Trade response:", result);
 
-
-    await fetchSnapshotAndSetStockData(selectedStock);
-    await fetchChartData(selectedStock, timePeriod);
-  } catch (err) {
-    console.error("Error executing trade:", err);
-    alert("Error executing trade. See console for details.");
+      await fetchSnapshotAndSetStockData(selectedStock);
+      await fetchChartData(selectedStock, timePeriod);
+    } catch (err) {
+      console.error("Error executing trade:", err);
+      alert("Error executing trade. See console for details.");
+    }
   }
-}
 
-  const estimatedCost = stockData && orderMode === "shares" 
-    ? stockData.price * shares 
-    : shares;
+  const estimatedCost =
+    stockData && orderMode === "shares" ? stockData.price * shares : shares;
 
   return (
     <div className="main">
       {selectedStock && (
         <>
           <div style={{ marginBottom: 20 }}>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      setSelectedStock(null);
-                      setStockData(null);
-                      setChartData([]);
-                      setSearchQuery("");
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 8,
-                      padding: "10px 16px",
-                      fontSize: 14,
-                      fontWeight: 600,
-                    }}
-                  >
-                    ← Back
-                  </button>
+            <button
+              className="btn"
+              onClick={() => {
+                setSelectedStock(null);
+                setStockData(null);
+                setChartData([]);
+                setPrediction(null);
+                setSearchQuery("");
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 16px",
+                fontSize: 14,
+                fontWeight: 600,
+              }}
+            >
+              ← Back
+            </button>
           </div>
 
           <div>
@@ -524,9 +590,12 @@ export default function BuySell() {
                     borderTop: "3px solid rgba(53,208,127,.95)",
                     borderRadius: "50%",
                     margin: "0 auto 16px",
-                    animation: "spin 1s linear infinite"
-                  }}></div>
-                <p style={{ color: "rgba(231,238,252,.65)" }}>Loading {selectedStock} data...</p>
+                    animation: "spin 1s linear infinite",
+                  }}
+                />
+                <p style={{ color: "rgba(231,238,252,.65)" }}>
+                  Loading {selectedStock} data...
+                </p>
               </div>
             ) : (
               <>
@@ -537,7 +606,9 @@ export default function BuySell() {
                   >
                     <div className="kpiCard">
                       <div className="kpiLabel">Symbol</div>
-                      <div style={{ fontSize: 32, fontWeight: 900, letterSpacing: ".2px" }}>{selectedStock}</div>
+                      <div style={{ fontSize: 32, fontWeight: 900, letterSpacing: ".2px" }}>
+                        {selectedStock}
+                      </div>
                     </div>
                   </LearnHint>
 
@@ -560,11 +631,10 @@ export default function BuySell() {
                         <div className="kpiCard">
                           <div className="kpiLabel">Today's Change</div>
                           <div className={`kpiValue ${stockData.change >= 0 ? "pos" : "neg"}`}>
-                            {stockData.change >= 0 ? "+" : ""}{money(stockData.change)}
+                            {stockData.change >= 0 ? "+" : ""}
+                            {money(stockData.change)}
                           </div>
-                          <div className="kpiSub">
-                            {stockData.changePct?.toFixed(2)}% change
-                          </div>
+                          <div className="kpiSub">{stockData.changePct?.toFixed(2)}% change</div>
                         </div>
                       </LearnHint>
                     </>
@@ -616,44 +686,133 @@ export default function BuySell() {
                   text="This chart shows historical price movement for the selected stock across the chosen time period."
                   width={320}>
                   <div className="chartCard" style={{ marginBottom: 20 }}>
-                    <DetailedChart 
-                      data={chartData} 
-                      symbol={selectedStock} 
+                    <DetailedChart
+                      data={chartData}
+                      symbol={selectedStock}
                       timePeriod={timePeriod}
                       onTimePeriodChange={handleTimePeriodChange}
                     />
-                    <div style={{ padding: "6px 2px 2px", color: "rgba(231,238,252,.55)", fontSize: 12, textAlign: "center" }}>
+                    <div
+                      style={{
+                        padding: "6px 2px 2px",
+                        color: "rgba(231,238,252,.55)",
+                        fontSize: 12,
+                        textAlign: "center",
+                      }}
+                    >
                       Historical data · Delayed quotes · Powered by backend
                     </div>
                   </div>
                 </LearnHint>
 
+                {prediction && (
+                  <div
+                    style={{
+                      border: "1px solid rgba(255,255,255,.08)",
+                      borderRadius: 16,
+                      background: "rgba(255,255,255,.03)",
+                      padding: "18px 22px",
+                      marginBottom: 20,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 13,
+                        color: "rgba(231,238,252,.6)",
+                        textTransform: "uppercase",
+                        letterSpacing: ".05em",
+                        marginBottom: 8,
+                        fontWeight: 600,
+                      }}
+                    >
+                      AI Market Insight
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: 16,
+                        lineHeight: 1.6,
+                        color: "rgba(231,238,252,.9)",
+                      }}
+                    >
+                      Based on the past <strong>30 days</strong> of price history, stock prices
+                      for <strong> {selectedStock}</strong> are expected to{" "}
+                      <strong
+                        style={{
+                          color:
+                            prediction.direction === "increase"
+                              ? "rgba(53,208,127,.95)"
+                              : prediction.direction === "decrease"
+                              ? "rgba(255,107,107,.95)"
+                              : "rgba(231,238,252,.8)",
+                        }}
+                      >
+                        {prediction.direction}
+                      </strong>{" "}
+                      by approximately <strong>{prediction.percentChange}%</strong>.
+                      <br />
+                      Based on this, a{" "}
+                      <strong>
+                        {prediction.direction === "increase"
+                          ? "buy"
+                          : prediction.direction === "decrease"
+                          ? "sell"
+                          : "hold"}
+                      </strong>{" "}
+                      strategy may be appropriate.
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: 10,
+                        fontSize: 12,
+                        color: "rgba(231,238,252,.5)",
+                      }}
+                    >
+                      Confidence: {prediction.confidence}%
+                    </div>
+                  </div>
+                )}
+
                 <LearnHint
                   enabled={learnMode}
                   text="This is the order entry panel where you choose whether to buy or sell, enter shares or dollars, and review the estimated trade value."
-                  width={340}>
-                  <div style={{
-                    border: "1px solid rgba(255,255,255,.08)",
-                    borderRadius: 16,
-                    background: "rgba(255,255,255,.03)",
-                    padding: "20px 24px",
-                    marginBottom: 20
-                  }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, paddingBottom: 16, borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+                  width={340}
+                >
+                  <div
+                    style={{
+                      border: "1px solid rgba(255,255,255,.08)",
+                      borderRadius: 16,
+                      background: "rgba(255,255,255,.03)",
+                      padding: "20px 24px",
+                      marginBottom: 20,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: 20,
+                        paddingBottom: 16,
+                        borderBottom: "1px solid rgba(255,255,255,.08)",
+                      }}
+                    >
                       <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
                         {orderType === "buy" ? "Buy" : "Sell"} {selectedStock}
                       </h2>
+
                       <LearnHint
                         enabled={learnMode}
                         text="Choose Buy to purchase shares or Sell to sell shares you already own."
                         width={260}>
                         <div className="tabs" style={{ margin: 0 }}>
-                          <div 
+                          <div
                             className={`tab ${orderType === "buy" ? "active" : ""}`}
                             onClick={() => setOrderType("buy")}>
                             Buy
                           </div>
-                          <div 
+                          <div
                             className={`tab ${orderType === "sell" ? "active" : ""}`}
                             onClick={() => setOrderType("sell")}>
                             Sell
@@ -662,14 +821,30 @@ export default function BuySell() {
                       </LearnHint>
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: 20,
+                        marginBottom: 20,
+                      }}
+                    >
                       <div>
                         <LearnHint
                           enabled={learnMode}
                           text="Order Type controls whether you enter an exact number of shares or a dollar amount to estimate shares."
                           width={300}
                         >
-                          <div style={{ marginBottom: 12, fontSize: 13, color: "rgba(231,238,252,.65)", fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em" }}>
+                          <div
+                            style={{
+                              marginBottom: 12,
+                              fontSize: 13,
+                              color: "rgba(231,238,252,.65)",
+                              fontWeight: 600,
+                              textTransform: "uppercase",
+                              letterSpacing: ".05em",
+                            }}
+                          >
                             Order Type
                           </div>
                         </LearnHint>
@@ -680,14 +855,14 @@ export default function BuySell() {
                           width={320}
                         >
                           <div className="tabs" style={{ margin: 0 }}>
-                            <div 
+                            <div
                               className={`tab ${orderMode === "shares" ? "active" : ""}`}
                               onClick={() => setOrderMode("shares")}
                               style={{ flex: 1, textAlign: "center" }}
                             >
                               Shares
                             </div>
-                            <div 
+                            <div
                               className={`tab ${orderMode === "dollars" ? "active" : ""}`}
                               onClick={() => setOrderMode("dollars")}
                               style={{ flex: 1, textAlign: "center" }}
@@ -708,8 +883,19 @@ export default function BuySell() {
                           }
                           width={300}
                         >
-                          <div style={{ marginBottom: 12, fontSize: 13, color: "rgba(231,238,252,.65)", fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em" }}>
-                            {orderMode === "shares" ? "Number of Shares" : "Amount in Dollars"}
+                          <div
+                            style={{
+                              marginBottom: 12,
+                              fontSize: 13,
+                              color: "rgba(231,238,252,.65)",
+                              fontWeight: 600,
+                              textTransform: "uppercase",
+                              letterSpacing: ".05em",
+                            }}
+                          >
+                            {orderMode === "shares"
+                              ? "Number of Shares"
+                              : "Amount in Dollars"}
                           </div>
                         </LearnHint>
 
@@ -722,7 +908,9 @@ export default function BuySell() {
                             <input
                               type="number"
                               value={shares}
-                              onChange={(e) => setShares(Math.max(0, parseFloat(e.target.value) || 0))}
+                              onChange={(e) =>
+                                setShares(Math.max(0, parseFloat(e.target.value) || 0))
+                              }
                               min="0"
                               step={orderMode === "shares" ? "1" : "0.01"}
                               style={{
@@ -734,19 +922,19 @@ export default function BuySell() {
                                 color: "rgba(231,238,252,1)",
                                 fontSize: 16,
                                 fontWeight: 600,
-                                outline: "none"
+                                outline: "none",
                               }}
                             />
-                            <button 
+                            <button
                               className="btn"
-                              onClick={() => setShares(s => Math.max(0, s - 1))}
+                              onClick={() => setShares((s) => Math.max(0, s - 1))}
                               style={{ padding: "12px 16px", minWidth: 40 }}
                             >
                               −
                             </button>
-                            <button 
+                            <button
                               className="btn"
-                              onClick={() => setShares(s => s + 1)}
+                              onClick={() => setShares((s) => s + 1)}
                               style={{ padding: "12px 16px", minWidth: 40 }}
                             >
                               +
@@ -761,35 +949,59 @@ export default function BuySell() {
                       text="This summary shows the current market price, the number of shares involved, and the estimated total cost or credit for your order."
                       width={340}
                     >
-                      <div style={{
-                        background: "rgba(0,0,0,.16)",
-                        borderRadius: 12,
-                        padding: 16,
-                        marginBottom: 20
-                      }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 14, color: "rgba(231,238,252,.7)" }}>
+                      <div
+                        style={{
+                          background: "rgba(0,0,0,.16)",
+                          borderRadius: 12,
+                          padding: 16,
+                          marginBottom: 20,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            padding: "8px 0",
+                            fontSize: 14,
+                            color: "rgba(231,238,252,.7)",
+                          }}
+                        >
                           <span>Market Price</span>
                           <span style={{ fontWeight: 600, color: "rgba(231,238,252,1)" }}>
                             {stockData ? money(stockData.price) : "—"}
                           </span>
                         </div>
-                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 14, color: "rgba(231,238,252,.7)" }}>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            padding: "8px 0",
+                            fontSize: 14,
+                            color: "rgba(231,238,252,.7)",
+                          }}
+                        >
                           <span>{orderMode === "shares" ? "Shares" : "Estimated Shares"}</span>
                           <span style={{ fontWeight: 600, color: "rgba(231,238,252,1)" }}>
-                            {orderMode === "shares" 
-                              ? shares 
-                              : stockData ? (shares / stockData.price).toFixed(4) : "—"}
+                            {orderMode === "shares"
+                              ? shares
+                              : stockData
+                              ? (shares / stockData.price).toFixed(4)
+                              : "—"}
                           </span>
                         </div>
-                        <div style={{ 
-                          display: "flex", 
-                          justifyContent: "space-between", 
-                          padding: "12px 0 4px", 
-                          fontSize: 15, 
-                          fontWeight: 600,
-                          borderTop: "1px solid rgba(255,255,255,.08)",
-                          marginTop: 8
-                        }}>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            padding: "12px 0 4px",
+                            fontSize: 15,
+                            fontWeight: 600,
+                            borderTop: "1px solid rgba(255,255,255,.08)",
+                            marginTop: 8,
+                          }}
+                        >
                           <span>Estimated {orderType === "buy" ? "Cost" : "Credit"}</span>
                           <span style={{ fontSize: 18 }}>{money(estimatedCost)}</span>
                         </div>
@@ -801,7 +1013,7 @@ export default function BuySell() {
                       text="This button submits your simulated order for educational use."
                       width={260}
                     >
-                      <button 
+                      <button
                         className="btn"
                         onClick={executeOrder}
                         disabled={shares <= 0}
@@ -810,18 +1022,29 @@ export default function BuySell() {
                           padding: "14px",
                           fontSize: 16,
                           fontWeight: 700,
-                          background: orderType === "buy" ? "rgba(53,208,127,.95)" : "rgba(255,107,107,.95)",
+                          background:
+                            orderType === "buy"
+                              ? "rgba(53,208,127,.95)"
+                              : "rgba(255,107,107,.95)",
                           border: "none",
                           borderRadius: 10,
                           cursor: shares <= 0 ? "not-allowed" : "pointer",
-                          opacity: shares <= 0 ? 0.5 : 1
+                          opacity: shares <= 0 ? 0.5 : 1,
                         }}
                       >
                         Review {orderType === "buy" ? "Buy" : "Sell"} Order
                       </button>
                     </LearnHint>
 
-                    <div style={{ marginTop: 12, textAlign: "center", fontSize: 12, color: "rgba(231,238,252,.55)", fontStyle: "italic" }}>
+                    <div
+                      style={{
+                        marginTop: 12,
+                        textAlign: "center",
+                        fontSize: 12,
+                        color: "rgba(231,238,252,.55)",
+                        fontStyle: "italic",
+                      }}
+                    >
                       This is an educational platform. No real buy or sell transactions are executed.
                     </div>
                   </div>
@@ -832,65 +1055,63 @@ export default function BuySell() {
         </>
       )}
 
-        {/* Curent popular options but can change later */}
-        {!selectedStock && (
-          <div>
-            <LearnHint
-              enabled={learnMode}
-              text="These are popular stocks you can click to explore. Selecting one loads its chart, price data, and trading panel."
-              width={320}
+      {!selectedStock && (
+        <div>
+          <LearnHint
+            enabled={learnMode}
+            text="These are popular stocks you can click to explore. Selecting one loads its chart, price data, and trading panel."
+            width={320}
+          >
+            <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 16 }}>
+              Popular Stocks
+            </h2>
+          </LearnHint>
+
+          {popularLoading ? (
+            <div style={{ color: "rgba(231,238,252,.65)" }}>
+              Loading popular stocks...
+            </div>
+          ) : popularStocks.length === 0 ? (
+            <div style={{ color: "rgba(231,238,252,.55)" }}>
+              No popular stocks available
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+                gap: 16,
+              }}
             >
-              <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 16 }}>
-                Popular Stocks
-              </h2>
-            </LearnHint>
-
-            {popularLoading ? (
-              <div style={{ color: "rgba(231,238,252,.65)" }}>
-                Loading popular stocks...
-              </div>
-            ) : popularStocks.length === 0 ? (
-              <div style={{ color: "rgba(231,238,252,.55)" }}>
-                No popular stocks available
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-                  gap: 16,
-                }}
-              >
-                {popularStocks.map((stock) => (
-                  <LearnHint
-                    key={stock.symbol}
-                    enabled={learnMode}
-                    text={`Click to load ${stock.symbol}, the ticker for ${stock.name}, and view its chart and order panel.`}
-                    width={320}
+              {popularStocks.map((stock) => (
+                <LearnHint
+                  key={stock.symbol}
+                  enabled={learnMode}
+                  text={`Click to load ${stock.symbol}, the ticker for ${stock.name}, and view its chart and order panel.`}
+                  width={320}
+                >
+                  <div
+                    className="kpiCard"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => selectStock(stock.symbol)}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "rgba(255,255,255,.06)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "rgba(255,255,255,.03)";
+                    }}
                   >
-                    <div
-                      className="kpiCard"
-                      style={{ cursor: "pointer" }}
-                      onClick={() => selectStock(stock.symbol)}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = "rgba(255,255,255,.06)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = "rgba(255,255,255,.03)";
-                      }}
-                    >
-                      <div className="kpiLabel">{stock.symbol}</div>
-                      <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
-                        {stock.name}
-                      </div>
+                    <div className="kpiLabel">{stock.symbol}</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
+                      {stock.name}
                     </div>
-                  </LearnHint>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
+                  </div>
+                </LearnHint>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <style>{`
         @keyframes spin {
@@ -913,7 +1134,6 @@ export default function BuySell() {
           opacity: 0.5;
           cursor: not-allowed;
         }
-
       `}</style>
     </div>
   );
