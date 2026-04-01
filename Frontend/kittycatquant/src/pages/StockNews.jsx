@@ -1,5 +1,6 @@
 // src/pages/StockNews.jsx
 import { useEffect, useMemo, useState, useRef } from "react";
+import { analyzeHeadline } from "../utils/sentimentModel";
 import "../styles/dashboard.css";
 
 const LS_KEY = "kcq_saved_news_ids";
@@ -82,6 +83,7 @@ export default function StockNews() {
   const [searching, setSearching] = useState(false);
   const [err, setErr] = useState(null);
   const [articlesRaw, setArticlesRaw] = useState([]);
+  const [sentimentMap, setSentimentMap] = useState({});
 
   // Tracks which article IDs are currently mid-request, preventing double-clicks
   const pendingFavorites = useRef(new Set());
@@ -122,6 +124,31 @@ export default function StockNews() {
 
     return normalized.filter((a) => savedSet.has(a.id));
   }, [articlesRaw, showSavedOnly, savedSet]);
+
+  useEffect(() => {
+    async function runSentiment() {
+      if (!articlesRaw || articlesRaw.length === 0) return;
+
+      const results = {};
+
+      for (let i = 0; i < articlesRaw.length; i++) {
+        const article = articlesRaw[i];
+        const title = article?.title;
+
+        try {
+          const sentiment = await analyzeHeadline(title);
+          const normalizedId = article.id || `article_${i}`;
+          results[normalizedId] = sentiment;
+        } catch (err) {
+          console.error("Sentiment error:", err);
+        }
+      }
+
+      setSentimentMap(results);
+    }
+
+    runSentiment();
+  }, [articlesRaw]);
 
   function toggleArticle(id) {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -660,6 +687,51 @@ export default function StockNews() {
                       }}
                     >
                       {a.title}
+                      {!sentimentMap[a.id || `article_${idx}`] && (
+                        <div style={{ fontSize: 12, color: "rgba(231,238,252,.5)", marginTop: 6 }}>
+                          Analyzing sentiment...
+                        </div>
+                      )}
+                      {sentimentMap[a.id || `article_${idx}`] && (
+                        <div
+                          style={{
+                            marginTop: 10,
+                            padding: "10px 12px",
+                            borderRadius: 12,
+                            background: "rgba(255,255,255,.04)",
+                            border: "1px solid rgba(255,255,255,.08)",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 10,
+                            flexWrap: "wrap"
+                          }}
+                        >
+                          <div style={{ fontSize: 13 }}>
+                            Sentiment:
+                            <span style={{
+                              marginLeft: 6,
+                              fontWeight: 700,
+                              color:
+                                sentimentMap[a.id || `article_${idx}`].sentiment === "bullish"
+                                  ? "rgba(53,208,127,.95)"
+                                  : sentimentMap[a.id || `article_${idx}`].sentiment === "bearish"
+                                  ? "rgba(255,107,107,.95)"
+                                  : "rgba(231,238,252,.8)"
+                            }}>
+                              {sentimentMap[a.id || `article_${idx}`].sentiment.toUpperCase()}
+                            </span>
+                          </div>
+
+                          <div style={{ fontSize: 13 }}>
+                            Impact: <strong>{sentimentMap[a.id || `article_${idx}`].impact}%</strong>
+                          </div>
+
+                          <div style={{ fontSize: 13 }}>
+                            Confidence: <strong>{sentimentMap[a.id || `article_${idx}`].confidence}%</strong>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <button
