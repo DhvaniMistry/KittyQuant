@@ -1,18 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import "../styles/watchlist.css";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
-const POST_BASE = process.env.REACT_APP_POSTMAN_BASE_URL || "";
+
+const money = (n) =>
+  typeof n === "number" && Number.isFinite(n)
+    ? n.toLocaleString(undefined, { style: "currency", currency: "USD" })
+    : "—";
+
+const numberFmt = (n) =>
+  typeof n === "number" && Number.isFinite(n) ? n.toLocaleString() : "—";
 
 export default function Watchlist() {
+  const navigate = useNavigate();
+  const outlet = useOutletContext?.() || {};
+  const setSearchQuery = outlet.setSearchQuery || (() => {});
+
   const [watchlists, setWatchlists] = useState([]);
   const [selectedWatchlistId, setSelectedWatchlistId] = useState(null);
   const [watchlistStocks, setWatchlistStocks] = useState([]);
+  const [enrichedStocks, setEnrichedStocks] = useState([]);
+
   const [newWatchlistName, setNewWatchlistName] = useState("");
   const [loadingLists, setLoadingLists] = useState(false);
   const [loadingStocks, setLoadingStocks] = useState(false);
+  const [loadingMarketData, setLoadingMarketData] = useState(false);
   const [creatingList, setCreatingList] = useState(false);
   const [addingStock, setAddingStock] = useState(false);
+
   const [error, setError] = useState("");
   const [stockSearchQuery, setStockSearchQuery] = useState("");
   const [stockSearchResults, setStockSearchResults] = useState([]);
@@ -37,6 +53,11 @@ export default function Watchlist() {
       ) || null,
     [watchlists, selectedWatchlistId]
   );
+
+  const selectedWatchlistName =
+    selectedWatchlist?.name ??
+    selectedWatchlist?.title ??
+    "Select a Watchlist";
 
   const fetchWatchlists = useCallback(async () => {
     setLoadingLists(true);
@@ -98,6 +119,110 @@ export default function Watchlist() {
     }
   }, []);
 
+  const enrichStocksWithMarketData = useCallback(async (stocks) => {
+    if (!Array.isArray(stocks) || stocks.length === 0) {
+      setEnrichedStocks([]);
+      return;
+    }
+
+    setLoadingMarketData(true);
+
+    try {
+      const enriched = await Promise.all(
+        stocks.map(async (stock) => {
+          const symbolId = stock.symbolId ?? stock.id ?? stock.ticker;
+          const symbol = stock.symbol?.ticker ?? stock.ticker ?? "—";
+          const name = stock.symbol?.name ?? stock.name ?? "—";
+
+          try {
+            const res = await fetch(
+              `${API_BASE}/api/market/bars?symbol=${encodeURIComponent(symbol)}&tf=1d&limit=2`
+            );
+
+            if (!res.ok) {
+              return {
+                symbolId,
+                symbol,
+                name,
+                price: null,
+                change: null,
+                changePct: null,
+                volume: null,
+              };
+            }
+
+            const body = await res.json();
+            const bars = Array.isArray(body?.data) ? body.data : [];
+
+            if (bars.length === 0) {
+              return {
+                symbolId,
+                symbol,
+                name,
+                price: null,
+                change: null,
+                changePct: null,
+                volume: null,
+              };
+            }
+
+            const sorted = [...bars].sort(
+              (a, b) => new Date(a.t).getTime() - new Date(b.t).getTime()
+            );
+
+            const latest = sorted[sorted.length - 1];
+            const prev = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+
+            const price = Number(latest.c ?? latest.close ?? latest.Close);
+            const prevPrice =
+              prev != null
+                ? Number(prev.c ?? prev.close ?? prev.Close)
+                : null;
+
+            const change =
+              prevPrice != null && Number.isFinite(prevPrice)
+                ? price - prevPrice
+                : 0;
+
+            const changePct =
+              prevPrice != null &&
+              Number.isFinite(prevPrice) &&
+              prevPrice !== 0
+                ? (change / prevPrice) * 100
+                : 0;
+
+            const volume =
+              Number(latest.v ?? latest.volume ?? latest.Volume) || null;
+
+            return {
+              symbolId,
+              symbol,
+              name,
+              price,
+              change,
+              changePct,
+              volume,
+            };
+          } catch {
+            return {
+              symbolId,
+              symbol,
+              name,
+              price: null,
+              change: null,
+              changePct: null,
+              volume: null,
+            };
+          }
+        })
+      );
+
+      setEnrichedStocks(enriched);
+    } finally {
+      setLoadingMarketData(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchWatchlists();
   }, [fetchWatchlists]);
@@ -107,11 +232,16 @@ export default function Watchlist() {
       fetchWatchlistStocks(selectedWatchlistId);
     } else {
       setWatchlistStocks([]);
+      setEnrichedStocks([]);
     }
 
     setStockSearchQuery("");
     setStockSearchResults([]);
   }, [selectedWatchlistId, fetchWatchlistStocks]);
+
+  useEffect(() => {
+    enrichStocksWithMarketData(watchlistStocks);
+  }, [watchlistStocks, enrichStocksWithMarketData]);
 
   useEffect(() => {
     if (!stockSearchQuery.trim()) {
@@ -120,28 +250,23 @@ export default function Watchlist() {
       return;
     }
 
-    if (!POST_BASE) {
-      setStockSearchResults([]);
-      setIsSearchingStocks(false);
-      setError("Stock search endpoint is not configured.");
-      return;
-    }
-
     const timeout = setTimeout(async () => {
       setIsSearchingStocks(true);
 
       try {
-        const res = await fetch(`${POST_BASE}/stocks`);
+        const res = await fetch(`${API_BASE}/api/symbols`);
         if (!res.ok) throw new Error("Failed to fetch stocks");
 
         const data = await res.json();
-        const query = stockSearchQuery.toLowerCase();
+        const query = stockSearchQuery.trim().toLowerCase();
 
-        const filtered = (data.stocks || []).filter((stock) => {
-          const ticker = (stock.ticker || "").toLowerCase();
-          const name = (stock.name || "").toLowerCase();
-          return ticker.includes(query) || name.includes(query);
-        });
+        const filtered = (Array.isArray(data) ? data : [])
+          .filter((stock) => {
+            const ticker = (stock.ticker || "").toLowerCase();
+            const name = (stock.name || "").toLowerCase();
+            return ticker.includes(query) || name.includes(query);
+          })
+          .slice(0, 8);
 
         setStockSearchResults(filtered);
       } catch (err) {
@@ -300,6 +425,25 @@ export default function Watchlist() {
     }
   }
 
+  function openBuySell(symbol) {
+    setSearchQuery(symbol);
+    navigate("/buysell");
+  }
+
+  const stats = useMemo(() => {
+    const up = enrichedStocks.filter(
+      (s) => typeof s.change === "number" && s.change > 0
+    ).length;
+    const down = enrichedStocks.filter(
+      (s) => typeof s.change === "number" && s.change < 0
+    ).length;
+    return {
+      total: enrichedStocks.length,
+      up,
+      down,
+    };
+  }, [enrichedStocks]);
+
   return (
     <div className="watchlistPage">
       <div className="watchlistHeader">
@@ -311,191 +455,206 @@ export default function Watchlist() {
 
       {error && <div className="watchlistError">{error}</div>}
 
-      <div className="watchlistLayout">
-        <aside className="watchlistSidebar">
-          <div className="watchlistCard">
-            <h2>Your Watchlists</h2>
+      <div className="watchlistTopBar">
+        <div className="watchlistCreateRow fullWidth">
+          <input
+            type="text"
+            placeholder="New watchlist name"
+            value={newWatchlistName}
+            onChange={(e) => setNewWatchlistName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") createWatchlist();
+            }}
+          />
+          <button
+            onClick={createWatchlist}
+            disabled={creatingList || !newWatchlistName.trim()}
+          >
+            {creatingList ? "Creating..." : "Create"}
+          </button>
+        </div>
+      </div>
 
-            <div className="watchlistCreateRow">
+      <div className="watchlistTabsCard">
+        <div className="watchlistTabsHeader">
+          <h2>Your Watchlists</h2>
+          {loadingLists && <div className="watchlistMuted">Loading watchlists...</div>}
+        </div>
+
+        {!loadingLists && watchlists.length === 0 ? (
+          <div className="watchlistMuted">No watchlists yet.</div>
+        ) : (
+          <div className="watchlistTabs">
+            {watchlists.map((watchlist) => {
+              const id = watchlist.id ?? watchlist.watchlistId;
+              const name =
+                watchlist.name ?? watchlist.title ?? `Watchlist ${id}`;
+              const isActive = String(id) === String(selectedWatchlistId);
+
+              return (
+                <div
+                  key={id}
+                  className={`watchlistTab ${isActive ? "active" : ""}`}
+                  onClick={() => setSelectedWatchlistId(id)}
+                >
+                  <span className="watchlistTabName">{name}</span>
+
+                  <button
+                    className="dangerBtn small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteWatchlist(id);
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <section className="watchlistMainCard">
+        <div className="watchlistContentHeader">
+          <div>
+            <h2>{selectedWatchlistName}</h2>
+            <p>
+              {selectedWatchlistId
+                ? `${stats.total} stocks • ${stats.up} up • ${stats.down} down`
+                : "Select a watchlist to view tracked stocks."}
+            </p>
+          </div>
+        </div>
+
+        {selectedWatchlistId && (
+          <div className="watchlistCreateRow" style={{ marginBottom: 20 }}>
+            <div style={{ position: "relative", flex: 1 }}>
               <input
                 type="text"
-                placeholder="New watchlist name"
-                value={newWatchlistName}
-                onChange={(e) => setNewWatchlistName(e.target.value)}
+                placeholder="Search stock (e.g. AAPL or Apple)"
+                value={stockSearchQuery}
+                onChange={(e) => setStockSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") createWatchlist();
+                  if (e.key === "Enter" && stockSearchResults.length > 0) {
+                    addSelectedStockToWatchlist(stockSearchResults[0]);
+                  }
                 }}
               />
-              <button
-                onClick={createWatchlist}
-                disabled={creatingList || !newWatchlistName.trim()}
-              >
-                {creatingList ? "Creating..." : "Create"}
-              </button>
+
+              {isSearchingStocks && (
+                <div className="watchlistMuted" style={{ marginTop: 8 }}>
+                  Searching stocks...
+                </div>
+              )}
+
+              {!isSearchingStocks &&
+                stockSearchQuery.trim() &&
+                stockSearchResults.length > 0 && (
+                  <div className="stockDropdown">
+                    {stockSearchResults.map((stock) => (
+                      <div
+                        key={stock.ticker}
+                        className="stockItem"
+                        onMouseDown={() => addSelectedStockToWatchlist(stock)}
+                      >
+                        <div className="stockItemTicker">{stock.ticker}</div>
+                        <div className="stockItemName">{stock.name}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              {!isSearchingStocks &&
+                stockSearchQuery.trim() &&
+                stockSearchResults.length === 0 && (
+                  <div className="watchlistMuted" style={{ marginTop: 8 }}>
+                    No matching stocks found.
+                  </div>
+                )}
             </div>
 
-            {loadingLists ? (
-              <div className="watchlistMuted">Loading watchlists...</div>
-            ) : watchlists.length === 0 ? (
-              <div className="watchlistMuted">No watchlists yet.</div>
-            ) : (
-              <div className="watchlistList">
-                {watchlists.map((watchlist) => {
-                  const id = watchlist.id ?? watchlist.watchlistId;
-                  const name =
-                    watchlist.name ?? watchlist.title ?? `Watchlist ${id}`;
-                  const isActive = String(id) === String(selectedWatchlistId);
+            <button
+              disabled={addingStock || stockSearchResults.length === 0}
+              onClick={() => {
+                if (stockSearchResults.length > 0) {
+                  addSelectedStockToWatchlist(stockSearchResults[0]);
+                }
+              }}
+            >
+              {addingStock ? "Adding..." : "Add Stock"}
+            </button>
+          </div>
+        )}
+
+        {!selectedWatchlistId ? (
+          <div className="watchlistMuted">No watchlist selected.</div>
+        ) : loadingStocks || loadingMarketData ? (
+          <div className="watchlistMuted">Loading stocks...</div>
+        ) : enrichedStocks.length === 0 ? (
+          <div className="watchlistMuted">No stocks in this watchlist yet.</div>
+        ) : (
+          <div className="watchlistTableWrap">
+            <table className="watchlistTable expanded">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Name</th>
+                  <th>Market Price</th>
+                  <th>Change</th>
+                  <th>% Change</th>
+                  <th>Volume</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {enrichedStocks.map((stock) => {
+                  const isPos = typeof stock.change === "number" && stock.change >= 0;
+                  const isNeg = typeof stock.change === "number" && stock.change < 0;
 
                   return (
-                    <div
-                      key={id}
-                      className={`watchlistItem ${isActive ? "active" : ""}`}
-                      onClick={() => setSelectedWatchlistId(id)}
+                    <tr
+                      key={stock.symbolId}
+                      className="clickableRow"
+                      onClick={() => openBuySell(stock.symbol)}
                     >
-                      <div className="watchlistItemMain">
-                        <div className="watchlistItemName">{name}</div>
-                      </div>
+                      <td className="symbolCell">{stock.symbol}</td>
+                      <td>{stock.name}</td>
+                      <td>{money(stock.price)}</td>
 
-                      <button
-                        className="dangerBtn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteWatchlist(id);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
+                      <td className={isPos ? "pos" : isNeg ? "neg" : ""}>
+                        {typeof stock.change === "number"
+                          ? `${stock.change >= 0 ? "+" : ""}${money(stock.change)}`
+                          : "—"}
+                      </td>
+
+                      <td className={isPos ? "pos" : isNeg ? "neg" : ""}>
+                        {typeof stock.changePct === "number"
+                          ? `${stock.changePct >= 0 ? "+" : ""}${stock.changePct.toFixed(2)}%`
+                          : "—"}
+                      </td>
+
+                      <td>{numberFmt(stock.volume)}</td>
+
+                      <td>
+                        <button
+                          className="dangerBtn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeStockFromWatchlist(stock.symbolId);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
                   );
                 })}
-              </div>
-            )}
+              </tbody>
+            </table>
           </div>
-        </aside>
-
-        <section className="watchlistContent">
-          <div className="watchlistCard">
-            <div className="watchlistContentHeader">
-              <div>
-                <h2>
-                  {selectedWatchlist?.name ??
-                    selectedWatchlist?.title ??
-                    "Select a Watchlist"}
-                </h2>
-                <p>
-                  {selectedWatchlistId
-                    ? "View and manage stocks in this watchlist."
-                    : "Choose a watchlist from the left."}
-                </p>
-              </div>
-            </div>
-
-            {selectedWatchlistId && (
-              <div className="watchlistCreateRow">
-                <div style={{ position: "relative", flex: 1 }}>
-                  <input
-                    type="text"
-                    placeholder="Search stock (e.g. AAPL or Apple)"
-                    value={stockSearchQuery}
-                    onChange={(e) => setStockSearchQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && stockSearchResults.length > 0) {
-                        addSelectedStockToWatchlist(stockSearchResults[0]);
-                      }
-                    }}
-                  />
-
-                  {isSearchingStocks && (
-                    <div className="watchlistMuted" style={{ marginTop: 8 }}>
-                      Searching stocks...
-                    </div>
-                  )}
-
-                  {!isSearchingStocks &&
-                    stockSearchQuery.trim() &&
-                    stockSearchResults.length > 0 && (
-                      <div className="stockDropdown">
-                        {stockSearchResults.slice(0, 8).map((stock) => (
-                          <div
-                            key={stock.ticker}
-                            className="stockItem"
-                            onClick={() => addSelectedStockToWatchlist(stock)}
-                          >
-                            <div className="stockItemTicker">{stock.ticker}</div>
-                            <div className="stockItemName">{stock.name}</div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                  {!isSearchingStocks &&
-                    stockSearchQuery.trim() &&
-                    stockSearchResults.length === 0 && (
-                      <div className="watchlistMuted" style={{ marginTop: 8 }}>
-                        No matching stocks found.
-                      </div>
-                    )}
-                </div>
-
-                <button
-                  disabled={addingStock || stockSearchResults.length === 0}
-                  onClick={() => {
-                    if (stockSearchResults.length > 0) {
-                      addSelectedStockToWatchlist(stockSearchResults[0]);
-                    }
-                  }}
-                >
-                  {addingStock ? "Adding..." : "Add Stock"}
-                </button>
-              </div>
-            )}
-
-            {!selectedWatchlistId ? (
-              <div className="watchlistMuted">No watchlist selected.</div>
-            ) : loadingStocks ? (
-              <div className="watchlistMuted">Loading stocks...</div>
-            ) : watchlistStocks.length === 0 ? (
-              <div className="watchlistMuted">
-                No stocks in this watchlist yet.
-              </div>
-            ) : (
-              <div className="watchlistTableWrap">
-                <table className="watchlistTable">
-                  <thead>
-                    <tr>
-                      <th>Symbol</th>
-                      <th>Name</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {watchlistStocks.map((stock) => {
-                      const symbolId = stock.symbolId ?? stock.id ?? stock.ticker;
-                      const symbol = stock.symbol?.ticker ?? stock.ticker ?? "—";
-                      const name = stock.symbol?.name ?? stock.name ?? "—";
-
-                      return (
-                        <tr key={symbolId}>
-                          <td>{symbol}</td>
-                          <td>{name}</td>
-                          <td>
-                            <button
-                              className="dangerBtn"
-                              onClick={() => removeStockFromWatchlist(symbolId)}
-                            >
-                              Remove
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

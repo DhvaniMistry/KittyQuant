@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import AppLogo from "./AppLogo";
 import ChatbotDrawer from "../components/ChatbotDrawer";
 
-const POST_BASE = process.env.POSTMAN_BASE_URL
+const API_BASE = process.env.REACT_APP_API_BASE_URL
 
 export default function DashboardLayout({ logout, identifier }) {
   const nav = useNavigate();
@@ -21,46 +21,49 @@ export default function DashboardLayout({ logout, identifier }) {
   const isActive = (p) => path === p.toLowerCase();
 
   useEffect(() => {
-  if (searchQuery.trim().length < 1) {
-    setSearchResults([]);
-    setIsSearching(false);
-    return;
-  }
+    const query = searchQuery.trim().toLowerCase();
 
-  if (searchTimeout.current) clearTimeout(searchTimeout.current);
-
-  searchTimeout.current = setTimeout(async () => {
-    setIsSearching(true);
-    try {
-      const response = await fetch(`${POST_BASE}/stocks`);
-      if (!response.ok) throw new Error("Failed to fetch stocks");
-
-      const data = await response.json();
-
-      const filteredResults = (data.stocks || [])
-        .filter(
-          (stock) =>
-            stock.ticker.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            stock.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .map((stock) => ({
-          symbol: stock.ticker,
-          name: stock.name,
-        }));
-
-      setSearchResults(filteredResults);
-    } catch (error) {
-      console.error("Search error:", error);
+    if (!query) {
       setSearchResults([]);
-    } finally {
       setIsSearching(false);
+      return;
     }
-  }, 300);
 
-  return () => {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
-  };
-}, [searchQuery]);
+
+    searchTimeout.current = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const response = await fetch(`${API_BASE}/api/symbols`);
+        if (!response.ok) throw new Error("Failed to fetch stocks");
+
+        const data = await response.json();
+
+        const filteredResults = (Array.isArray(data) ? data : [])
+          .filter(
+            (stock) =>
+              stock.ticker.toLowerCase().includes(query) ||
+              stock.name.toLowerCase().includes(query)
+          )
+          .map((stock) => ({
+            symbol: stock.ticker,
+            name: stock.name,
+          }))
+          .slice(0, 10);
+
+        setSearchResults(filteredResults);
+      } catch (error) {
+        console.error("Search error:", error);
+        setSearchResults([]);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    };
+  }, [searchQuery]);
 
   const handleSelectStock = (symbol) => {
     setSearchQuery(symbol);
@@ -106,7 +109,7 @@ export default function DashboardLayout({ logout, identifier }) {
               {searchResults.map((stock) => (
                 <div
                   key={stock.symbol}
-                  onClick={() => handleSelectStock(stock.symbol)}
+                  onMouseDown={() => handleSelectStock(stock.symbol)}
                   style={{
                     padding: "10px 12px",
                     cursor: "pointer",
@@ -125,10 +128,6 @@ export default function DashboardLayout({ logout, identifier }) {
               No matches found
             </div>
           )}
-
-          <div style={{ marginTop: 8, fontSize: 12, color: "rgba(231,238,252,.55)" }}>
-            Massive plan: delayed + rate-limited updates
-          </div>
         </div>
 
         <div className="sideNav">
