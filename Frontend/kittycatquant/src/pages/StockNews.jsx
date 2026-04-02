@@ -1,5 +1,6 @@
 // src/pages/StockNews.jsx
 import { useEffect, useMemo, useState, useRef } from "react";
+import { analyzeHeadline } from "../utils/sentimentModel";
 import "../styles/dashboard.css";
 
 const LS_KEY = "kcq_saved_news_ids";
@@ -82,6 +83,7 @@ export default function StockNews() {
   const [searching, setSearching] = useState(false);
   const [err, setErr] = useState(null);
   const [articlesRaw, setArticlesRaw] = useState([]);
+  const [sentimentMap, setSentimentMap] = useState({});
 
   // Tracks which article IDs are currently mid-request, preventing double-clicks
   const pendingFavorites = useRef(new Set());
@@ -124,6 +126,36 @@ export default function StockNews() {
 
     return normalized.filter((a) => savedSet.has(a.id));
   }, [articlesRaw, showSavedOnly, savedSet]);
+
+  useEffect(() => {
+    if (!articles.length) return;
+
+    async function runSentiment() {
+      const results = {};
+
+      await Promise.all(
+        articles.map(async (a) => {
+          try {
+            const analysis = await analyzeHeadline(a.title);
+
+            // Simple stock detection heuristic
+            const stock = detectStock(a.title);
+
+            results[a.id] = {
+              ...analysis,
+              stock,
+            };
+          } catch (e) {
+            console.error("Sentiment error:", e);
+          }
+        })
+      );
+
+      setSentimentMap(results);
+    }
+
+    runSentiment();
+  }, [articles]);
 
   function toggleArticle(id) {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -315,6 +347,27 @@ export default function StockNews() {
 
   const savedCount = savedIds.length;
   const isLoadingAny = loading || searching;
+
+  const STOCK_KEYWORDS = {
+  AAPL: ["apple", "iphone", "mac"],
+  TSLA: ["tesla", "elon musk"],
+  AMZN: ["amazon", "aws"],
+  MSFT: ["microsoft", "windows", "azure"],
+  GOOGL: ["google", "alphabet", "youtube"],
+  NVDA: ["nvidia", "gpu", "ai chip"],
+  };
+
+  function detectStock(title) {
+    const lower = title.toLowerCase();
+
+    for (const [ticker, keywords] of Object.entries(STOCK_KEYWORDS)) {
+      if (keywords.some((k) => lower.includes(k))) {
+        return ticker;
+      }
+    }
+
+    return "MARKET";
+  }
 
   return (
     <div className="main">
@@ -658,6 +711,44 @@ export default function StockNews() {
                       }}
                     >
                       {a.title}
+
+                      {sentimentMap[a.id] && (
+                        <div
+                          style={{
+                            marginTop: 6,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            display: "flex",
+                            gap: 10,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span
+                            style={{
+                              color:
+                                sentimentMap[a.id].sentiment === "bullish"
+                                  ? "limegreen"
+                                  : sentimentMap[a.id].sentiment === "bearish"
+                                  ? "salmon"
+                                  : "gray",
+                            }}
+                          >
+                            {sentimentMap[a.id].sentiment.toUpperCase()}
+                          </span>
+
+                          <span style={{ color: "rgba(231,238,252,.7)" }}>
+                            {sentimentMap[a.id].confidence}% confidence
+                          </span>
+
+                          <span style={{ color: "gold" }}>
+                            Impact: {sentimentMap[a.id].impact}
+                          </span>
+
+                          <span style={{ color: "#4dabf7" }}>
+                            {sentimentMap[a.id].stock}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <button
