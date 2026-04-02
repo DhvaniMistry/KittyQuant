@@ -100,7 +100,7 @@ export default function Dashboard() {
   const chartTimer = useRef(null);
   const portfolioTimer = useRef(null);
 
-  const WATCHLIST = useMemo(() => {
+  const WATCHLIST = useMemo(() => { //HAVE THEIR WATCHLIST
     const defaults = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA"];
     const fromHoldings = (holdings || []).map((h) => h.ticker).filter(Boolean);
     const all = [...new Set([...fromHoldings, ...defaults])];
