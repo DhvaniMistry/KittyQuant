@@ -111,6 +111,10 @@ export default function StockNews() {
     "health",
   ];
 
+  // useEffect(() => {
+  //   loadModel(); // warm up model immediately
+  // }, []);
+
   useEffect(() => {
     localStorage.setItem(LS_KEY, JSON.stringify(savedIds));
   }, [savedIds]);
@@ -125,30 +129,65 @@ export default function StockNews() {
     return normalized.filter((a) => savedSet.has(a.id));
   }, [articlesRaw, showSavedOnly, savedSet]);
 
-  useEffect(() => {
-    async function runSentiment() {
-      if (!articlesRaw || articlesRaw.length === 0) return;
+  const cacheRef = useRef({});
 
+  useEffect(() => {
+    if (!articles || articles.length === 0) return;
+
+    let isCancelled = false;
+
+    async function runSentiment() {
       const results = {};
 
-      for (let i = 0; i < articlesRaw.length; i++) {
-        const article = articlesRaw[i];
-        const title = article?.title;
+      await Promise.all(
+        articles.map(async (a) => {
+          const id = a.id;
 
-        try {
-          const sentiment = await analyzeHeadline(title);
-          const normalizedId = article.id || `article_${i}`;
-          results[normalizedId] = sentiment;
-        } catch (err) {
-          console.error("Sentiment error:", err);
-        }
+          try {
+            if (cacheRef.current[a.title]) {
+              results[id] = cacheRef.current[a.title];
+              return;
+            }
+
+            const title = typeof a.title === "string" ? a.title : "";
+            const analysis = await analyzeHeadline(title);
+
+            // Fallback if model fails
+            console.log("Analysis for:", a.title, analysis);
+            if (!analysis) {
+              results[id] = {
+                sentiment: "neutral",
+                confidence: 0,
+                impact: "Unknown",
+              };
+              return;
+            }
+
+            // Save to cache
+            cacheRef.current[a.title] = analysis;
+            results[id] = analysis;
+          } catch (err) {
+            console.error("Sentiment error:", err);
+            results[id] = {
+              sentiment: "neutral",
+              confidence: 0,
+              impact: "Unknown",
+            };
+          }
+        })
+      );
+
+      if (!isCancelled) {
+        setSentimentMap(results);
       }
-
-      setSentimentMap(results);
     }
 
     runSentiment();
-  }, [articlesRaw]);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [articles]);
 
   function toggleArticle(id) {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -687,12 +726,12 @@ export default function StockNews() {
                       }}
                     >
                       {a.title}
-                      {!sentimentMap[a.id || `article_${idx}`] && (
+                      {!sentimentMap[a.id] && (
                         <div style={{ fontSize: 12, color: "rgba(231,238,252,.5)", marginTop: 6 }}>
                           Analyzing sentiment...
                         </div>
                       )}
-                      {sentimentMap[a.id || `article_${idx}`] && (
+                      {sentimentMap[a.id] && (
                         <div
                           style={{
                             marginTop: 10,
@@ -713,22 +752,22 @@ export default function StockNews() {
                               marginLeft: 6,
                               fontWeight: 700,
                               color:
-                                sentimentMap[a.id || `article_${idx}`].sentiment === "bullish"
+                                sentimentMap[a.id].sentiment === "bullish"
                                   ? "rgba(53,208,127,.95)"
-                                  : sentimentMap[a.id || `article_${idx}`].sentiment === "bearish"
+                                  : sentimentMap[a.id].sentiment === "bearish"
                                   ? "rgba(255,107,107,.95)"
                                   : "rgba(231,238,252,.8)"
                             }}>
-                              {sentimentMap[a.id || `article_${idx}`].sentiment.toUpperCase()}
+                              {sentimentMap[a.id].sentiment.toUpperCase()}
                             </span>
                           </div>
 
                           <div style={{ fontSize: 13 }}>
-                            Impact: <strong>{sentimentMap[a.id || `article_${idx}`].impact}%</strong>
+                            Impact: <strong>{sentimentMap[a.id].impact}</strong>
                           </div>
 
                           <div style={{ fontSize: 13 }}>
-                            Confidence: <strong>{sentimentMap[a.id || `article_${idx}`].confidence}%</strong>
+                            Confidence: <strong>{sentimentMap[a.id].confidence}%</strong>
                           </div>
                         </div>
                       )}
