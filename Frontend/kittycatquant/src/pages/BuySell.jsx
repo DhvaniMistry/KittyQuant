@@ -725,7 +725,7 @@ export default function BuySell() {
                         fontWeight: 600,
                       }}
                     >
-                      AI Market Insight
+                      Predictive Market Insight
                     </div>
 
                     <div
