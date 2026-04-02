@@ -217,7 +217,7 @@ export default function Chat() {
       setSearch("");
     });
 
-    connection.on("ReceiveMessage", (message, role, timestamp) => {
+    connection.on("ReceiveMessage", ( _ , message, role, timestamp) => {
       const currentChatId = activeIdRef.current;
       if (cancelled || !currentChatId) return;
 
