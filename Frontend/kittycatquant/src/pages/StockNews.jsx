@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { analyzeHeadline } from "../utils/sentimentModel";
 import "../styles/dashboard.css";
 
+
 const LS_KEY = "kcq_saved_news_ids";
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
 const userId = localStorage.getItem("kcq_userId") || "";
+
 
 function HeartIcon({ filled = false, size = 18 }) {
   return (
@@ -16,7 +18,7 @@ function HeartIcon({ filled = false, size = 18 }) {
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        overflow: "visible",   
+        overflow: "visible",  
       }}
     >
       <svg
@@ -34,6 +36,7 @@ function HeartIcon({ filled = false, size = 18 }) {
   );
 }
 
+
 function SearchIcon({ size = 16 }) {
   return (
     <svg
@@ -50,6 +53,7 @@ function SearchIcon({ size = 16 }) {
   );
 }
 
+
 function normalizeArticle(a, idx) {
   const id = a?.id || `article_${idx}`;
   const source = a?.sourceName || "Unknown";
@@ -57,6 +61,7 @@ function normalizeArticle(a, idx) {
   const image = a?.image || "";
   const url = a?.url || "";
   const publishedAt = a?.publishedAt ? new Date(a.publishedAt) : null;
+
 
   return {
     id,
@@ -71,6 +76,7 @@ function normalizeArticle(a, idx) {
   };
 }
 
+
 export default function StockNews() {
   const [expandedId, setExpandedId] = useState(null);
   const [showSavedOnly, setShowSavedOnly] = useState(false);
@@ -79,16 +85,20 @@ export default function StockNews() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchInput, setSearchInput] = useState("");
 
+
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [err, setErr] = useState(null);
   const [articlesRaw, setArticlesRaw] = useState([]);
   const [sentimentMap, setSentimentMap] = useState({});
 
+
   // Tracks which article IDs are currently mid-request, preventing double-clicks
   const pendingFavorites = useRef(new Set());
 
+
   const searchTimeoutRef = useRef(null);
+
 
   // Saved IDs — persisted to localStorage as a fast local cache
   const [savedIds, setSavedIds] = useState(() => {
@@ -101,10 +111,9 @@ export default function StockNews() {
     }
   });
 
+
   const categories = [
     "general",
-    "world",
-    "nation",
     "business",
     "technology",
     "entertainment",
@@ -113,53 +122,107 @@ export default function StockNews() {
     "health",
   ];
 
+
+  // useEffect(() => {
+  //   loadModel(); // warm up model immediately
+  // }, []);
+
+
   useEffect(() => {
     localStorage.setItem(LS_KEY, JSON.stringify(savedIds));
   }, [savedIds]);
 
+
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+
 
   const articles = useMemo(() => {
     const normalized = (articlesRaw || []).map(normalizeArticle);
 
+
     if (!showSavedOnly) return normalized;
+
 
     return normalized.filter((a) => savedSet.has(a.id));
   }, [articlesRaw, showSavedOnly, savedSet]);
 
+
+  const cacheRef = useRef({});
+
+
   useEffect(() => {
-    if (!articles.length) return;
+    if (!articles || articles.length === 0) return;
+
+
+    let isCancelled = false;
+
 
     async function runSentiment() {
       const results = {};
 
+
       await Promise.all(
         articles.map(async (a) => {
+          const id = a.id;
+
+
           try {
-            const analysis = await analyzeHeadline(a.title);
+            if (cacheRef.current[a.title]) {
+              results[id] = cacheRef.current[a.title];
+              return;
+            }
 
-            // Simple stock detection heuristic
-            const stock = detectStock(a.title);
 
-            results[a.id] = {
-              ...analysis,
-              stock,
+            const title = typeof a.title === "string" ? a.title : "";
+            const analysis = await analyzeHeadline(title);
+
+
+            // Fallback if model fails
+            console.log("Analysis for:", a.title, analysis);
+            if (!analysis) {
+              results[id] = {
+                sentiment: "neutral",
+                confidence: 0,
+                impact: "Unknown",
+              };
+              return;
+            }
+
+
+            // Save to cache
+            cacheRef.current[a.title] = analysis;
+            results[id] = analysis;
+          } catch (err) {
+            console.error("Sentiment error:", err);
+            results[id] = {
+              sentiment: "neutral",
+              confidence: 0,
+              impact: "Unknown",
             };
-          } catch (e) {
-            console.error("Sentiment error:", e);
           }
         })
       );
 
-      setSentimentMap(results);
+
+      if (!isCancelled) {
+        setSentimentMap(results);
+      }
     }
 
+
     runSentiment();
+
+
+    return () => {
+      isCancelled = true;
+    };
   }, [articles]);
+
 
   function toggleArticle(id) {
     setExpandedId((prev) => (prev === id ? null : id));
   }
+
 
   async function makeFavorite(articleId) {
     const res = await fetch(
@@ -171,6 +234,7 @@ export default function StockNews() {
     }
   }
 
+
   async function deleteFavorite(articleId) {
     const res = await fetch(
       `${API_BASE}/api/articles/favorites/${encodeURIComponent(articleId)}?userId=${encodeURIComponent(userId)}`,
@@ -181,17 +245,21 @@ export default function StockNews() {
     }
   }
 
+
   async function toggleSave(articleId) {
     if (pendingFavorites.current.has(articleId)) return;
     pendingFavorites.current.add(articleId);
 
+
     const isCurrentlySaved = savedSet.has(articleId);
+
 
     setSavedIds((prev) =>
       isCurrentlySaved
         ? prev.filter((x) => x !== articleId)
         : [articleId, ...prev]
     );
+
 
     try {
       if (isCurrentlySaved) {
@@ -211,18 +279,23 @@ export default function StockNews() {
     }
   }
 
+
   async function fetchCategoryArticles(category) {
     try {
       setLoading(true);
       setErr(null);
       setShowSavedOnly(false);
 
+
       const url = `${API_BASE}/api/articles/headlines?category=${category}&lang=en&country=us&page=1&max=10`;
+
 
       const res = await fetch(url);
       const data = await res.json();
 
+
       if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
+
 
       setArticlesRaw(Array.isArray(data) ? data : []);
     } catch (e) {
@@ -233,6 +306,7 @@ export default function StockNews() {
       setLoading(false);
     }
   }
+
 
   async function fetchHeadlines() {
     try {
@@ -240,11 +314,18 @@ export default function StockNews() {
       setErr(null);
       setShowSavedOnly(false);
 
+
       const url = `${API_BASE}/api/articles/headlines?lang=en&country=us&page=1&max=10`;
+      console.log("Fetching headlines from:", url);
+      // const res = await fetch(url);
       const res = await fetch(url);
+      // const text = await res.text();
+      // console.log(text);
       const data = await res.json();
 
+
       if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
+
 
       setArticlesRaw(Array.isArray(data) ? data : []);
     } catch (e) {
@@ -256,19 +337,24 @@ export default function StockNews() {
     }
   }
 
+
   // ─── GET: fetch the user's favorited articles from the backend ─────────────
   async function fetchFavorites() {
     try {
       setLoading(true);
       setErr(null);
 
+
       const url = `${API_BASE}/api/articles/favorites?userId=${encodeURIComponent(userId)}`;
       const res = await fetch(url);
       const data = await res.json();
 
+
       if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
 
+
       const arr = Array.isArray(data) ? data : [];
+
 
       // Keep the local savedIds cache in sync with what the server returns
       setSavedIds(arr.map((a) => a.id));
@@ -283,6 +369,7 @@ export default function StockNews() {
     }
   }
 
+
   // ─── Saved button: toggle between favorites view and headlines view ─────────
   function handleToggleSaved() {
     if (showSavedOnly) {
@@ -294,17 +381,21 @@ export default function StockNews() {
     }
   }
 
+
   // ─── GET: search ──────────────────────────────────────────────────────────
   async function fetchSearch(query) {
     try {
       setSearching(true);
       setErr(null);
 
+
       const url = `${API_BASE}/api/articles/search?q=${encodeURIComponent(query)}&lang=en&country=us&page=1&max=10`;
       const res = await fetch(url);
       const data = await res.json();
 
+
       if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
+
 
       setArticlesRaw(Array.isArray(data) ? data : []);
     } catch (e) {
@@ -316,10 +407,12 @@ export default function StockNews() {
     }
   }
 
+
   function handleSearchChange(e) {
     const val = e.target.value;
     setSearchInput(val);
     clearTimeout(searchTimeoutRef.current);
+
 
     if (val.trim() === "") {
       setSearchQuery("");
@@ -327,11 +420,13 @@ export default function StockNews() {
       return;
     }
 
+
     searchTimeoutRef.current = setTimeout(() => {
       setSearchQuery(val.trim());
       fetchSearch(val.trim());
     }, 400);
   }
+
 
   function clearSearch() {
     setSearchInput("");
@@ -339,35 +434,17 @@ export default function StockNews() {
     fetchHeadlines();
   }
 
+
   useEffect(() => {
     fetchHeadlines();
     return () => clearTimeout(searchTimeoutRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+
   const savedCount = savedIds.length;
   const isLoadingAny = loading || searching;
 
-  const STOCK_KEYWORDS = {
-  AAPL: ["apple", "iphone", "mac"],
-  TSLA: ["tesla", "elon musk"],
-  AMZN: ["amazon", "aws"],
-  MSFT: ["microsoft", "windows", "azure"],
-  GOOGL: ["google", "alphabet", "youtube"],
-  NVDA: ["nvidia", "gpu", "ai chip"],
-  };
-
-  function detectStock(title) {
-    const lower = title.toLowerCase();
-
-    for (const [ticker, keywords] of Object.entries(STOCK_KEYWORDS)) {
-      if (keywords.some((k) => lower.includes(k))) {
-        return ticker;
-      }
-    }
-
-    return "MARKET";
-  }
 
   return (
     <div className="main">
@@ -391,10 +468,12 @@ export default function StockNews() {
           </div>
         </div>
 
+
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {/* <button className="btn" onClick={fetchHeadlines} disabled={isLoadingAny}>
             {isLoadingAny ? "Loading…" : "Refresh"}
           </button> */}
+
 
           <button
             className="btn"
@@ -412,8 +491,9 @@ export default function StockNews() {
             title={showSavedOnly ? "Back to headlines" : "Show saved"}
           >
             <HeartIcon filled={showSavedOnly} size={18} />
-            Saved ({savedCount})
+            {savedCount}
           </button>
+
 
           <button
             className="btn"
@@ -443,10 +523,10 @@ export default function StockNews() {
                 position: "absolute",
                 top: 48,
                 right: 0,
-                // transform: "translateX(-50px)",   
-                minWidth: 90,
-                background: "rgba(255,255,255,.04)",   
-                backdropFilter: "blur(6px)",
+                transform: "translateX(-28px) translateY(36px)",  
+                maxWidth: 280,
+                background: "rgba(255,255,255,.04)",  
+                backdropFilter: "blur(10px)",
                 borderRadius: 18,
                 padding: 10,
                 border: "1px solid rgba(255,255,255,.10)",
@@ -456,6 +536,7 @@ export default function StockNews() {
             >
               {categories.map((cat) => {
                 const active = selectedCategory === cat;
+
 
                 return (
                   <button
@@ -501,6 +582,7 @@ export default function StockNews() {
         </div>
       </div>
 
+
       {/* Search bar */}
       <div style={{ position: "relative", marginBottom: 14 }}>
         <div
@@ -517,6 +599,7 @@ export default function StockNews() {
         >
           <SearchIcon size={16} />
         </div>
+
 
         <input
           type="text"
@@ -545,6 +628,7 @@ export default function StockNews() {
           }}
         />
 
+
         {searchInput && (
           <button
             onClick={clearSearch}
@@ -572,6 +656,7 @@ export default function StockNews() {
         )}
       </div>
 
+
       {/* Error */}
       {err && (
         <div
@@ -587,6 +672,7 @@ export default function StockNews() {
           <strong style={{ color: "salmon" }}>News error:</strong> {err}
         </div>
       )}
+
 
       {/* List container */}
       <div
@@ -614,6 +700,7 @@ export default function StockNews() {
           articles.map((a, idx) => {
             const isOpen = expandedId === a.id;
             const isSaved = savedSet.has(a.id);
+
 
             return (
               <div
@@ -655,6 +742,7 @@ export default function StockNews() {
                         {a.time ? ` · ${a.time}` : ""}
                       </div>
 
+
                       <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                         {/* {a.url ? (
                           <a
@@ -674,6 +762,7 @@ export default function StockNews() {
                             Open
                           </a>
                         ) : null} */}
+
 
                         <button
                           onClick={() => toggleSave(a.id)}
@@ -702,6 +791,7 @@ export default function StockNews() {
                       </div>
                     </div>
 
+
                     <div
                       style={{
                         marginTop: 10,
@@ -711,45 +801,55 @@ export default function StockNews() {
                       }}
                     >
                       {a.title}
-
+                      {!sentimentMap[a.id] && (
+                        <div style={{ fontSize: 12, color: "rgba(231,238,252,.5)", marginTop: 6 }}>
+                          Analyzing sentiment...
+                        </div>
+                      )}
                       {sentimentMap[a.id] && (
                         <div
                           style={{
-                            marginTop: 6,
-                            fontSize: 13,
-                            fontWeight: 700,
+                            marginTop: 10,
+                            padding: "10px 12px",
+                            borderRadius: 12,
+                            background: "rgba(255,255,255,.04)",
+                            border: "1px solid rgba(255,255,255,.08)",
                             display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
                             gap: 10,
-                            flexWrap: "wrap",
+                            flexWrap: "wrap"
                           }}
                         >
-                          <span
-                            style={{
+                          <div style={{ fontSize: 13 }}>
+                            Sentiment:
+                            <span style={{
+                              marginLeft: 6,
+                              fontWeight: 700,
                               color:
                                 sentimentMap[a.id].sentiment === "bullish"
-                                  ? "limegreen"
+                                  ? "rgba(53,208,127,.95)"
                                   : sentimentMap[a.id].sentiment === "bearish"
-                                  ? "salmon"
-                                  : "gray",
-                            }}
-                          >
-                            {sentimentMap[a.id].sentiment.toUpperCase()}
-                          </span>
+                                  ? "rgba(255,107,107,.95)"
+                                  : "rgba(231,238,252,.8)"
+                            }}>
+                              {sentimentMap[a.id].sentiment.toUpperCase()}
+                            </span>
+                          </div>
 
-                          <span style={{ color: "rgba(231,238,252,.7)" }}>
-                            {sentimentMap[a.id].confidence}% confidence
-                          </span>
 
-                          <span style={{ color: "gold" }}>
-                            Impact: {sentimentMap[a.id].impact}
-                          </span>
+                          <div style={{ fontSize: 13 }}>
+                            Impact: <strong>{sentimentMap[a.id].impact}</strong>
+                          </div>
 
-                          <span style={{ color: "#4dabf7" }}>
-                            {sentimentMap[a.id].stock}
-                          </span>
+
+                          <div style={{ fontSize: 13 }}>
+                            Confidence: <strong>{sentimentMap[a.id].confidence}%</strong>
+                          </div>
                         </div>
                       )}
                     </div>
+
 
                     <button
                       className="btn"
@@ -759,6 +859,7 @@ export default function StockNews() {
                       {isOpen ? "Close" : "Read More"}
                     </button>
                   </div>
+
 
                   <div
                     style={{
@@ -779,6 +880,7 @@ export default function StockNews() {
                     ) : null}
                   </div>
                 </div>
+
 
                 {/* Expanded content */}
                 <div
@@ -816,3 +918,4 @@ export default function StockNews() {
     </div>
   );
 }
+
