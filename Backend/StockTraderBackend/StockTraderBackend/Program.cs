@@ -10,6 +10,8 @@ using StockTraderBackend.Chat.AI;
 using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Massive;
 using StockTraderBackend.MarketData.Sync;
+using StockTraderBackend.News.Clients;
+using StockTraderBackend.News.Repositories;
 using StockTraderBackend.News.Services;
 using StockTraderBackend.Portfolios;
 using StockTraderBackend.PortfolioValueTracking;
@@ -61,9 +63,9 @@ builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<UserService>();
 //news services
 builder.Services.AddHttpClient();
-builder.Services.AddHttpClient<GNewsService>();
-builder.Services.AddScoped<GNewsService>();
-builder.Services.AddScoped<ArticleService>();
+builder.Services.AddScoped<IArticleRepository, ArticleRepository>();
+builder.Services.AddScoped<IGNewsClient, GNewsClient>();
+builder.Services.AddScoped<NewsService>();
 builder.Services.AddScoped<FavoriteArticleService>();
 //watchlist services
 builder.Services.AddScoped<WatchlistService>();

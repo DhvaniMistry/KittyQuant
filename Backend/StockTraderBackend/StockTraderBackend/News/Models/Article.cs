@@ -11,5 +11,9 @@ public class Article
     public DateTime PublishedAt { get; set; }
     public string SourceName { get; set; }
     public string SourceUrl { get; set; }
+    public string? Category { get; set; }
+    public string? Language { get; set; }
+    public string? Country { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
 }
