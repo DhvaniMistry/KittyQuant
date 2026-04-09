@@ -55,7 +55,7 @@ namespace StockTraderBackend.Migrations
                     b.ToTable("price_bars", (string)null);
                 });
 
-            modelBuilder.Entity("StockTraderBackend.Assets.Symbol", b =>
+            modelBuilder.Entity("StockTraderBackend.Assets.Symbols.Model.Symbol", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -175,10 +175,16 @@ namespace StockTraderBackend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Category")
+                        .HasColumnType("text");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(10000)
                         .HasColumnType("character varying(10000)");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -194,6 +200,9 @@ namespace StockTraderBackend.Migrations
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("PublishedAt")
                         .HasColumnType("timestamptz");
@@ -456,7 +465,7 @@ namespace StockTraderBackend.Migrations
 
             modelBuilder.Entity("StockTraderBackend.Assets.PriceBar.Models.PriceBar", b =>
                 {
-                    b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
+                    b.HasOne("StockTraderBackend.Assets.Symbols.Model.Symbol", "Symbol")
                         .WithMany("PriceBars")
                         .HasForeignKey("SymbolId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -544,7 +553,7 @@ namespace StockTraderBackend.Migrations
 
             modelBuilder.Entity("StockTraderBackend.Watchlist.WatchlistStock", b =>
                 {
-                    b.HasOne("StockTraderBackend.Assets.Symbol", "Symbol")
+                    b.HasOne("StockTraderBackend.Assets.Symbols.Model.Symbol", "Symbol")
                         .WithMany()
                         .HasForeignKey("SymbolId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -561,7 +570,7 @@ namespace StockTraderBackend.Migrations
                     b.Navigation("Watchlist");
                 });
 
-            modelBuilder.Entity("StockTraderBackend.Assets.Symbol", b =>
+            modelBuilder.Entity("StockTraderBackend.Assets.Symbols.Model.Symbol", b =>
                 {
                     b.Navigation("PriceBars");
                 });

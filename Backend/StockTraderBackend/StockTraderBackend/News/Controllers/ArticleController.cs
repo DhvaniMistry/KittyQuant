@@ -21,19 +21,19 @@ namespace StockTraderBackend.News.Controllers;
 [Produces("application/json")]
 public class ArticlesController : ControllerBase
 {
-    private readonly GNewsService _gNewsService;
+    private readonly NewsService _newsService;
     private readonly FavoriteArticleService _favoriteArticleService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArticlesController"/>.
     /// </summary>
-    /// <param name="gNewsService">Service used to fetch article data from the external news provider.</param>
+    /// <param name="newsService">Service used to fetch article data from the external news provider.</param>
     /// <param name="favoriteArticleService">Service used for user article favorite operations.</param>
     public ArticlesController(
-        GNewsService gNewsService,
+        NewsService newsService,
         FavoriteArticleService favoriteArticleService)
     {
-        _gNewsService = gNewsService;
+        _newsService = newsService;
         _favoriteArticleService = favoriteArticleService;
     }
 
@@ -70,7 +70,7 @@ public class ArticlesController : ControllerBase
         if (string.IsNullOrWhiteSpace(q))
             return BadRequest("Query 'q' is required.");
 
-        var articles = await _gNewsService.SearchArticlesAsync(q, lang, country, page, max, userId);
+        var articles = await _newsService.SearchArticlesAsync(q, lang, country, page, max, userId);
         return Ok(articles);
     }
 
@@ -103,7 +103,7 @@ public class ArticlesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int max = 10)
     {
-        var articles = await _gNewsService.GetHeadlinesAsync(category, lang, country, page, max, userId);
+        var articles = await _newsService.GetHeadlinesAsync(category, lang, country, page, max, userId);
         return Ok(articles);
     }
 }
