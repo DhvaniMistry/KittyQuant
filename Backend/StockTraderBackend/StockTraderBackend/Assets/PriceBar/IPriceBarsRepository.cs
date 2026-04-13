@@ -10,6 +10,7 @@
             DateOnly? to,
             int limit,
             CancellationToken ct);
+
         Task<decimal?> GetLatestCloseByTickerAsync(
             string ticker,
             string timeframe,
@@ -19,7 +20,18 @@
             IEnumerable<string> tickers,
             string timeframe,
             CancellationToken ct = default);
+
         Task UpsertBarsAsync(IEnumerable<PriceBar> bars, CancellationToken ct = default);
+
+        Task<PriceBarCoverageRow?> GetCoverageAsync(
+            int symbolId,
+            string timeframe,
+            CancellationToken ct = default);
+
+        Task<List<DateTime>> GetBarTimestampsAscAsync(
+            int symbolId,
+            string timeframe,
+            CancellationToken ct = default);
 
     }
 
@@ -31,4 +43,6 @@
         decimal Close,
         decimal Volume
     );
+    public record PriceBarCoverageRow(DateTime EarliestTs, DateTime LatestTs);
+
 }

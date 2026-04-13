@@ -128,5 +128,35 @@ namespace StockTraderBackend.Assets.PriceBar
 
             await _db.SaveChangesAsync(ct);
         }
+        public async Task<PriceBarCoverageRow?> GetCoverageAsync(
+            int symbolId,
+            string timeframe,
+            CancellationToken ct = default)
+        {
+            var query = _db.PriceBars
+                .AsNoTracking()
+                .Where(pb => pb.SymbolId == symbolId && pb.Timeframe == timeframe);
+
+            var hasAny = await query.AnyAsync(ct);
+            if (!hasAny)
+                return null;
+
+            var earliest = await query.MinAsync(pb => pb.Ts, ct);
+            var latest = await query.MaxAsync(pb => pb.Ts, ct);
+
+            return new PriceBarCoverageRow(earliest, latest);
+        }
+        public async Task<List<DateTime>> GetBarTimestampsAscAsync(
+            int symbolId,
+            string timeframe,
+            CancellationToken ct = default)
+        {
+            return await _db.PriceBars
+                .AsNoTracking()
+                .Where(pb => pb.SymbolId == symbolId && pb.Timeframe == timeframe)
+                .OrderBy(pb => pb.Ts)
+                .Select(pb => pb.Ts)
+                .ToListAsync(ct);
+        }
     }
 }

@@ -1,18 +1,9 @@
 ﻿namespace StockTraderBackend.MarketData.Massive
 {
     using System.Net.Http.Json;
-    using System.Reflection;
     using System.Text.Json;
-    using System.Text.Json.Serialization;
     using Microsoft.Extensions.Options;
     using StockTraderBackend.MarketData.Massive.DTOs;
-
-    public interface IMassiveMarketDataClient
-    {
-        Task<MassiveGroupedDailyResponse?> GetGroupedDailyAsync(
-            DateOnly date,
-            CancellationToken ct = default);
-    }
 
     public sealed class MassiveMarketDataClient : IMassiveMarketDataClient
     {
@@ -44,6 +35,26 @@
             response.EnsureSuccessStatusCode();
 
             return await response.Content.ReadFromJsonAsync<MassiveGroupedDailyResponse>(
+                MassiveJsonOptions,
+                ct);
+        }
+
+        public async Task<MassiveTickerRangeResponse?> GetDailyBarsAsync(
+            string ticker,
+            DateOnly from,
+            DateOnly to,
+            CancellationToken ct = default)
+        {
+            var normalizedTicker = ticker.Trim().ToUpperInvariant();
+
+            var url =
+                $"/v2/aggs/ticker/{Uri.EscapeDataString(normalizedTicker)}/range/1/day/{from:yyyy-MM-dd}/{to:yyyy-MM-dd}" +
+                $"?adjusted=true&sort=asc&limit=50000&apiKey={Uri.EscapeDataString(_options.ApiKey)}";
+
+            using var response = await _http.GetAsync(url, ct);
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<MassiveTickerRangeResponse>(
                 MassiveJsonOptions,
                 ct);
         }

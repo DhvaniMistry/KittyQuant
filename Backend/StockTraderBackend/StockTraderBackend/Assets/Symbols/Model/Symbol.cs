@@ -10,6 +10,10 @@
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public List<PriceBar.Models.PriceBar> PriceBars { get; set; } = new();
+        //backfill related properties
+        public bool NeedsBackfill { get; set; } = true;
+        public DateTime? LastBackfillAttemptUtc { get; set; }
+        public DateTime? LastBackfillSuccessUtc { get; set; }
     }
 
 }
