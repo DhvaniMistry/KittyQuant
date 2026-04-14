@@ -1,4 +1,5 @@
-﻿using StockTraderBackend.Assets.PriceBar;
+﻿using Microsoft.Extensions.Options;
+using StockTraderBackend.Assets.PriceBar;
 using StockTraderBackend.Assets.PriceBar.Models;
 using StockTraderBackend.Assets.Symbols;
 using StockTraderBackend.MarketData.Calendar;
@@ -9,21 +10,20 @@ namespace StockTraderBackend.MarketData.Backfill
     public sealed class SymbolBackfillService : ISymbolBackfillService
     {
         private const string DailyTimeframe = "1d";
-        private static readonly TimeSpan RequestDelay = TimeSpan.FromSeconds(12);
-        private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(60);
-        private const int MaxRetries = 3;
 
         private readonly ISymbolsRepository _symbolsRepository;
         private readonly IPriceBarsRepository _priceBarsRepository;
         private readonly IMassiveMarketDataClient _massiveClient;
         private readonly IMarketCalendarService _marketCalendarService;
         private readonly ILogger<SymbolBackfillService> _logger;
+        private readonly BackfillOptions _options;
 
         public SymbolBackfillService(
             ISymbolsRepository symbolsRepository,
             IPriceBarsRepository priceBarsRepository,
             IMassiveMarketDataClient massiveClient,
             IMarketCalendarService marketCalendarService,
+            IOptions<BackfillOptions> options,
             ILogger<SymbolBackfillService> logger)
         {
             _symbolsRepository = symbolsRepository;
@@ -31,11 +31,13 @@ namespace StockTraderBackend.MarketData.Backfill
             _massiveClient = massiveClient;
             _marketCalendarService = marketCalendarService;
             _logger = logger;
+            _options = options.Value;
         }
 
         public async Task BackfillSymbolAsync(int symbolId, CancellationToken ct = default)
         {
             var symbol = await _symbolsRepository.GetByIdAsync(symbolId, ct);
+
             if (symbol == null)
                 return;
 
@@ -43,33 +45,53 @@ namespace StockTraderBackend.MarketData.Backfill
 
             try
             {
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
-                var latestExpectedTradingDay = _marketCalendarService.GetMostRecentTradingDay(today);
-                var desiredOldestTradingDay = latestExpectedTradingDay.AddYears(-2);
+                var today = DateTime.UtcNow;
 
-                var coverage = await _priceBarsRepository.GetCoverageAsync(symbolId, DailyTimeframe, ct);
+                var latestExpectedTradingDay =
+                    _marketCalendarService.GetMostRecentTradingDay(today);
+
+                var desiredOldestTradingDay =
+                    latestExpectedTradingDay.AddYears(-_options.BackfillYears);
+
+                var coverage =
+                    await _priceBarsRepository.GetCoverageAsync(symbolId, DailyTimeframe, ct);
+
                 var rangesToFetch = new List<DateRange>();
 
                 if (coverage == null)
                 {
-                    rangesToFetch.Add(new DateRange(desiredOldestTradingDay, latestExpectedTradingDay));
+                    rangesToFetch.Add(
+                        new DateRange(
+                            DateOnly.FromDateTime(desiredOldestTradingDay),
+                            DateOnly.FromDateTime(latestExpectedTradingDay)));
                 }
                 else
                 {
-                    var currentOldest = DateOnly.FromDateTime(coverage.EarliestTs);
-                    var currentLatest = DateOnly.FromDateTime(coverage.LatestTs);
+                    var currentOldest =
+                        DateOnly.FromDateTime(coverage.EarliestTs);
 
-                    if (currentOldest > desiredOldestTradingDay)
+                    var currentLatest =
+                        DateOnly.FromDateTime(coverage.LatestTs);
+
+                    if (currentOldest > DateOnly.FromDateTime(desiredOldestTradingDay))
                     {
-                        rangesToFetch.Add(new DateRange(desiredOldestTradingDay, currentOldest.AddDays(-1)));
+                        rangesToFetch.Add(
+                            new DateRange(
+                                DateOnly.FromDateTime(desiredOldestTradingDay),
+                                currentOldest.AddDays(-1)));
                     }
 
-                    if (currentLatest < latestExpectedTradingDay)
+                    if (currentLatest < DateOnly.FromDateTime(latestExpectedTradingDay))
                     {
-                        rangesToFetch.Add(new DateRange(currentLatest.AddDays(1), latestExpectedTradingDay));
+                        rangesToFetch.Add(
+                            new DateRange(
+                                currentLatest.AddDays(1),
+                                DateOnly.FromDateTime(latestExpectedTradingDay)));
                     }
 
-                    var gapRanges = await FindGapRangesAsync(symbolId, ct);
+                    var gapRanges =
+                        await FindGapRangesAsync(symbolId, ct);
+
                     rangesToFetch.AddRange(gapRanges);
                 }
 
@@ -80,66 +102,81 @@ namespace StockTraderBackend.MarketData.Backfill
                     if (range.Start > range.End)
                         continue;
 
-                    var bars = await ExecuteWithRetryAsync(
-                        async token =>
-                        {
-                            _logger.LogInformation(
-                                "Backfilling {Ticker} from {From} to {To}",
-                                symbol.Ticker,
-                                range.Start,
-                                range.End);
-
-                            var response = await _massiveClient.GetDailyBarsAsync(
-                                symbol.Ticker,
-                                range.Start,
-                                range.End,
-                                token);
-
-                            if (response?.Results == null || response.Results.Count == 0)
+                    var bars =
+                        await ExecuteWithRetryAsync(
+                            async token =>
                             {
-                                return new List<PriceBar>();
-                            }
+                                _logger.LogInformation(
+                                    "Backfilling {Ticker} from {From} to {To}",
+                                    symbol.Ticker,
+                                    range.Start,
+                                    range.End);
 
-                            return response.Results
-                                .Select(r => new PriceBar
+                                var response =
+                                    await _massiveClient.GetDailyBarsAsync(
+                                        symbol.Ticker,
+                                        range.Start,
+                                        range.End,
+                                        token);
+
+                                if (response?.Results == null ||
+                                    response.Results.Count == 0)
                                 {
-                                    SymbolId = symbol.Id,
-                                    Timeframe = DailyTimeframe,
-                                    Ts = DateTimeOffset.FromUnixTimeMilliseconds(r.TimestampUnixMs).UtcDateTime,
-                                    Open = r.Open,
-                                    High = r.High,
-                                    Low = r.Low,
-                                    Close = r.Close,
-                                    Volume = (long)Math.Round(r.Volume)
-                                })
-                                .ToList();
-                        },
-                        ct);
+                                    return new List<PriceBar>();
+                                }
+
+                                return response.Results
+                                    .Select(r => new PriceBar
+                                    {
+                                        SymbolId = symbol.Id,
+                                        Timeframe = DailyTimeframe,
+                                        Ts = DateTimeOffset
+                                            .FromUnixTimeMilliseconds(r.TimestampUnixMs)
+                                            .UtcDateTime,
+
+                                        Open = r.Open,
+                                        High = r.High,
+                                        Low = r.Low,
+                                        Close = r.Close,
+                                        Volume = r.Volume
+                                    })
+                                    .ToList();
+                            },
+                            ct);
 
                     if (bars.Count > 0)
                     {
                         await _priceBarsRepository.UpsertBarsAsync(bars, ct);
                     }
 
-                    await Task.Delay(RequestDelay, ct);
+                    await Task.Delay(_options.RequestDelay, ct);
                 }
 
                 await _symbolsRepository.MarkBackfillSuccessAsync(symbolId, ct);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Backfill failed for symbol id {SymbolId}", symbolId);
+                _logger.LogError(
+                    ex,
+                    "Backfill failed for symbol id {SymbolId}",
+                    symbolId);
+
                 throw;
             }
         }
 
         public async Task ScanAndRepairTrackedSymbolsAsync(CancellationToken ct = default)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var latestExpectedTradingDay = _marketCalendarService.GetMostRecentTradingDay(today);
-            var desiredOldestTradingDay = latestExpectedTradingDay.AddYears(-2);
+            var today = DateTime.UtcNow;
 
-            var symbols = await _symbolsRepository.GetSymbolsForBackfillScanAsync(ct);
+            var latestExpectedTradingDay =
+                _marketCalendarService.GetMostRecentTradingDay(today);
+
+            var desiredOldestTradingDay =
+                latestExpectedTradingDay.AddYears(-_options.BackfillYears);
+
+            var symbols =
+                await _symbolsRepository.GetSymbolsForBackfillScanAsync(ct);
 
             foreach (var symbol in symbols)
             {
@@ -149,7 +186,11 @@ namespace StockTraderBackend.MarketData.Backfill
                 {
                     bool needsBackfill = symbol.NeedsBackfill;
 
-                    var coverage = await _priceBarsRepository.GetCoverageAsync(symbol.Id, DailyTimeframe, ct);
+                    var coverage =
+                        await _priceBarsRepository.GetCoverageAsync(
+                            symbol.Id,
+                            DailyTimeframe,
+                            ct);
 
                     if (coverage == null)
                     {
@@ -157,20 +198,27 @@ namespace StockTraderBackend.MarketData.Backfill
                     }
                     else
                     {
-                        var currentOldest = DateOnly.FromDateTime(coverage.EarliestTs);
-                        var currentLatest = DateOnly.FromDateTime(coverage.LatestTs);
+                        var currentOldest =
+                            DateOnly.FromDateTime(coverage.EarliestTs);
 
-                        if (currentOldest > desiredOldestTradingDay)
+                        var currentLatest =
+                            DateOnly.FromDateTime(coverage.LatestTs);
+
+                        if (currentOldest >
+                            DateOnly.FromDateTime(desiredOldestTradingDay))
                         {
                             needsBackfill = true;
                         }
 
-                        if (currentLatest < latestExpectedTradingDay)
+                        if (currentLatest <
+                            DateOnly.FromDateTime(latestExpectedTradingDay))
                         {
                             needsBackfill = true;
                         }
 
-                        var gaps = await FindGapRangesAsync(symbol.Id, ct);
+                        var gaps =
+                            await FindGapRangesAsync(symbol.Id, ct);
+
                         if (gaps.Count > 0)
                         {
                             needsBackfill = true;
@@ -184,14 +232,24 @@ namespace StockTraderBackend.MarketData.Backfill
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Backfill scan failed for {Ticker}", symbol.Ticker);
+                    _logger.LogError(
+                        ex,
+                        "Backfill scan failed for {Ticker}",
+                        symbol.Ticker);
                 }
             }
         }
 
-        private async Task<List<DateRange>> FindGapRangesAsync(int symbolId, CancellationToken ct)
+        private async Task<List<DateRange>> FindGapRangesAsync(
+            int symbolId,
+            CancellationToken ct)
         {
-            var timestamps = await _priceBarsRepository.GetBarTimestampsAscAsync(symbolId, DailyTimeframe, ct);
+            var timestamps =
+                await _priceBarsRepository.GetBarTimestampsAscAsync(
+                    symbolId,
+                    DailyTimeframe,
+                    ct);
+
             var ranges = new List<DateRange>();
 
             if (timestamps.Count < 2)
@@ -199,13 +257,19 @@ namespace StockTraderBackend.MarketData.Backfill
 
             for (int i = 1; i < timestamps.Count; i++)
             {
-                var prev = DateOnly.FromDateTime(timestamps[i - 1]);
-                var curr = DateOnly.FromDateTime(timestamps[i]);
+                var prev = timestamps[i - 1];
+                var curr = timestamps[i];
 
-                var missingTradingDays = _marketCalendarService.CountTradingDaysBetweenExclusive(prev, curr);
+                var missingTradingDays =
+                    _marketCalendarService
+                        .CountTradingDaysBetweenExclusive(prev, curr);
+
                 if (missingTradingDays > 0)
                 {
-                    ranges.Add(new DateRange(prev.AddDays(1), curr.AddDays(-1)));
+                    ranges.Add(
+                        new DateRange(
+                            DateOnly.FromDateTime(prev).AddDays(1),
+                            DateOnly.FromDateTime(curr).AddDays(-1)));
                 }
             }
 
@@ -218,7 +282,7 @@ namespace StockTraderBackend.MarketData.Backfill
         {
             Exception? lastException = null;
 
-            for (int attempt = 1; attempt <= MaxRetries; attempt++)
+            for (int attempt = 1; attempt <= _options.MaxRetries; attempt++)
             {
                 try
                 {
@@ -228,23 +292,25 @@ namespace StockTraderBackend.MarketData.Backfill
                 {
                     lastException = ex;
 
-                    if (attempt == MaxRetries)
+                    if (attempt == _options.MaxRetries)
                         break;
 
                     _logger.LogWarning(
                         ex,
                         "Backfill request failed on attempt {Attempt}/{MaxRetries}. Retrying after delay.",
                         attempt,
-                        MaxRetries);
+                        _options.MaxRetries);
 
-                    await Task.Delay(RetryDelay, ct);
+                    await Task.Delay(_options.RetryDelay, ct);
                 }
             }
 
-            throw lastException ?? new InvalidOperationException("Backfill request failed.");
+            throw lastException ??
+                  new InvalidOperationException("Backfill request failed.");
         }
 
-        private static List<DateRange> MergeRanges(IEnumerable<DateRange> ranges)
+        private static List<DateRange> MergeRanges(
+            IEnumerable<DateRange> ranges)
         {
             var ordered = ranges
                 .Where(r => r.Start <= r.End)
@@ -263,9 +329,12 @@ namespace StockTraderBackend.MarketData.Backfill
 
                 if (next.Start <= current.End.AddDays(1))
                 {
-                    current = new DateRange(
-                        current.Start,
-                        next.End > current.End ? next.End : current.End);
+                    current =
+                        new DateRange(
+                            current.Start,
+                            next.End > current.End
+                                ? next.End
+                                : current.End);
                 }
                 else
                 {
@@ -275,9 +344,12 @@ namespace StockTraderBackend.MarketData.Backfill
             }
 
             merged.Add(current);
+
             return merged;
         }
 
-        private sealed record DateRange(DateOnly Start, DateOnly End);
+        private sealed record DateRange(
+            DateOnly Start,
+            DateOnly End);
     }
 }
