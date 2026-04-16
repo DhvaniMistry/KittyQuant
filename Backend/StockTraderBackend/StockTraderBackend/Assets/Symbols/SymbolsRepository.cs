@@ -167,5 +167,42 @@ namespace StockTraderBackend.Assets.Symbols
                 .Select(s => s.Name)
                 .ToListAsync(ct);
         }
+        public async Task<List<SymbolRow>> GetActiveSymbolsByTickersAsync(IEnumerable<string> tickers,CancellationToken ct = default)
+        {
+            var normalized = tickers
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t.Trim().ToUpperInvariant())
+                .Distinct()
+                .ToList();
+
+            if (normalized.Count == 0)
+                return new List<SymbolRow>();
+
+            return await _db.Symbols
+                .AsNoTracking()
+                .Where(s => s.IsActive && normalized.Contains(s.Ticker))
+                .Select(s => new SymbolRow(s.Id, s.Ticker))
+                .ToListAsync(ct);
+        }
+
+        public async Task MarkSplitScanUtcAsync(int symbolId, CancellationToken ct = default)
+        {
+            var symbol = await _db.Symbols.FirstOrDefaultAsync(s => s.Id == symbolId, ct);
+            if (symbol == null)
+                return;
+
+            symbol.LastSplitScanUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task MarkSplitDetectedAsync(int symbolId, CancellationToken ct = default)
+        {
+            var symbol = await _db.Symbols.FirstOrDefaultAsync(s => s.Id == symbolId, ct);
+            if (symbol == null)
+                return;
+
+            symbol.LastSplitDetectedUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
     }
 }

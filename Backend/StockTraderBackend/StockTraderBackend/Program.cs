@@ -11,6 +11,7 @@ using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Backfill;
 using StockTraderBackend.MarketData.Calendar;
 using StockTraderBackend.MarketData.Massive;
+using StockTraderBackend.MarketData.StockSplits;
 using StockTraderBackend.MarketData.Sync;
 using StockTraderBackend.News.Clients;
 using StockTraderBackend.News.Repositories;
@@ -110,6 +111,13 @@ if (backfillOptions?.EnableRunner == true)
 {
     builder.Services.AddHostedService<SymbolBackfillRunner>();
 }
+//Split Services
+builder.Services.AddScoped<IStockSplitsRepository, StockSplitsRepository>();
+
+builder.Services.AddHttpClient<IMassiveCorporateActionsClient, MassiveCorporateActionsClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Massive:BaseUrl"]!);
+});
 //portfolio snapshot services
 builder.Services.AddScoped<PortfolioSnapshotRepository>();
 builder.Services.AddScoped<PortfolioSnapshotRunner>();

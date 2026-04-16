@@ -1,4 +1,6 @@
-﻿namespace StockTraderBackend.Assets.Symbols.Model
+﻿using StockTraderBackend.MarketData.StockSplits.Models;
+
+namespace StockTraderBackend.Assets.Symbols.Model
 {
     public class Symbol
     {
@@ -14,6 +16,12 @@
         public bool NeedsBackfill { get; set; } = true;
         public DateTime? LastBackfillAttemptUtc { get; set; }
         public DateTime? LastBackfillSuccessUtc { get; set; }
+
+        //stocksplit related properties
+        public ICollection<StockSplit> StockSplits { get; set; } = new List<StockSplit>();
+
+        public DateTime? LastSplitScanUtc { get; set; }
+        public DateTime? LastSplitDetectedUtc { get; set; }
     }
 
 }

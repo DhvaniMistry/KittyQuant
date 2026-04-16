@@ -86,6 +86,12 @@ namespace StockTraderBackend.Migrations
                     b.Property<DateTime?>("LastBackfillSuccessUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LastSplitDetectedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastSplitScanUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -176,6 +182,50 @@ namespace StockTraderBackend.Migrations
                     b.HasIndex("ticker");
 
                     b.ToTable("holdings", (string)null);
+                });
+
+            modelBuilder.Entity("StockTraderBackend.MarketData.StockSplits.Models.StockSplit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DetectedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MassiveSplitId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("SplitFactor")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal>("SplitFrom")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal>("SplitTo")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<int>("SymbolId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MassiveSplitId")
+                        .IsUnique()
+                        .HasFilter("\"MassiveSplitId\" IS NOT NULL");
+
+                    b.HasIndex("SymbolId", "EffectiveDate")
+                        .IsUnique();
+
+                    b.ToTable("stock_splits", (string)null);
                 });
 
             modelBuilder.Entity("StockTraderBackend.News.Models.Article", b =>
@@ -503,6 +553,17 @@ namespace StockTraderBackend.Migrations
                     b.Navigation("portfolio");
                 });
 
+            modelBuilder.Entity("StockTraderBackend.MarketData.StockSplits.Models.StockSplit", b =>
+                {
+                    b.HasOne("StockTraderBackend.Assets.Symbols.Model.Symbol", "Symbol")
+                        .WithMany("StockSplits")
+                        .HasForeignKey("SymbolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Symbol");
+                });
+
             modelBuilder.Entity("StockTraderBackend.News.Models.FavoriteArticle", b =>
                 {
                     b.HasOne("StockTraderBackend.News.Models.Article", null)
@@ -582,6 +643,8 @@ namespace StockTraderBackend.Migrations
             modelBuilder.Entity("StockTraderBackend.Assets.Symbols.Model.Symbol", b =>
                 {
                     b.Navigation("PriceBars");
+
+                    b.Navigation("StockSplits");
                 });
 
             modelBuilder.Entity("StockTraderBackend.Chat.ChatHistory", b =>
