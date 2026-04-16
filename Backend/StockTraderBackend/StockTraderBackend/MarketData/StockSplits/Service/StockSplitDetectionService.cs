@@ -25,7 +25,7 @@ namespace StockTraderBackend.MarketData.StockSplits.Service
         }
 
         public async Task<int> ScanRecentSplitsAsync(
-            int lookbackDays = 14,
+            int lookbackDays,
             CancellationToken ct = default)
         {
             if (lookbackDays <= 0)
