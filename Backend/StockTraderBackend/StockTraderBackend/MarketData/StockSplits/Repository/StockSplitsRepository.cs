@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
 
-namespace StockTraderBackend.MarketData.StockSplits
+namespace StockTraderBackend.MarketData.StockSplits.Repository
 {
     public sealed class StockSplitsRepository : IStockSplitsRepository
     {

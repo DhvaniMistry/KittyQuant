@@ -1,6 +1,6 @@
 ﻿using StockTraderBackend.MarketData.StockSplits.Models;
 
-namespace StockTraderBackend.MarketData.StockSplits
+namespace StockTraderBackend.MarketData.StockSplits.Repository
 {
     public interface IStockSplitsRepository
     {
