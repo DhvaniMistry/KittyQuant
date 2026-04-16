@@ -80,9 +80,18 @@ namespace StockTraderBackend.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<DateTime?>("LastBackfillAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastBackfillSuccessUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("NeedsBackfill")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Ticker")
                         .IsRequired()

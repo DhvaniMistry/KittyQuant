@@ -8,8 +8,24 @@
         Task<SymbolDetailsRow?> GetDetailsByTickerAsync(string ticker, CancellationToken ct = default);
         Task<SymbolDetailsRow?> GetDetailsByCompanyNameAsync(string companyName, CancellationToken ct = default);
         Task<List<string>> GetAllCompanyNamesAsync(CancellationToken ct = default);
+
+        Task<SymbolRow?> GetByIdAsync(int symbolId, CancellationToken ct = default);
+        Task<List<SymbolBackfillRow>> GetSymbolsForBackfillScanAsync(CancellationToken ct = default);
+        Task MarkBackfillAttemptAsync(int symbolId, CancellationToken ct = default);
+        Task MarkBackfillSuccessAsync(int symbolId, CancellationToken ct = default);
+        Task MarkNeedsBackfillAsync(int symbolId, CancellationToken ct = default);
     }
+
     public sealed record SymbolRow(int Id, string Ticker);
+
+    public sealed record SymbolBackfillRow(
+        int Id,
+        string Ticker,
+        bool IsActive,
+        bool NeedsBackfill,
+        DateTime? LastBackfillAttemptUtc,
+        DateTime? LastBackfillSuccessUtc
+    );
 
     public sealed record SymbolDetailsRow(
         int Id,

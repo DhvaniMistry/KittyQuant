@@ -19,6 +19,14 @@ namespace StockTraderBackend.Assets.Symbols
                 .Select(s => new SymbolRow(s.Id, s.Ticker))
                 .FirstOrDefaultAsync(ct);
         }
+        public async Task<SymbolRow?> GetByIdAsync(int symbolId, CancellationToken ct = default)
+        {
+            return await _db.Symbols
+                .AsNoTracking()
+                .Where(s => s.Id == symbolId)
+                .Select(s => new SymbolRow(s.Id, s.Ticker))
+                .FirstOrDefaultAsync(ct);
+        }
 
         public async Task<List<SymbolRow>> GetActiveSymbolsAsync(CancellationToken ct = default)
         {
@@ -106,6 +114,51 @@ namespace StockTraderBackend.Assets.Symbols
                 .FirstOrDefaultAsync(ct);
         }
 
+        public async Task<List<SymbolBackfillRow>> GetSymbolsForBackfillScanAsync(CancellationToken ct = default)
+        {
+            return await _db.Symbols
+                .AsNoTracking()
+                .Where(s => s.IsActive)
+                .OrderByDescending(s => s.NeedsBackfill)
+                .ThenBy(s => s.LastBackfillAttemptUtc)
+                .Select(s => new SymbolBackfillRow(
+                    s.Id,
+                    s.Ticker,
+                    s.IsActive,
+                    s.NeedsBackfill,
+                    s.LastBackfillAttemptUtc,
+                    s.LastBackfillSuccessUtc
+                ))
+                .ToListAsync(ct);
+        }
+        public async Task MarkBackfillAttemptAsync(int symbolId, CancellationToken ct = default)
+        {
+            var symbol = await _db.Symbols.FirstOrDefaultAsync(s => s.Id == symbolId, ct);
+            if (symbol == null)
+                return;
+
+            symbol.LastBackfillAttemptUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
+        public async Task MarkBackfillSuccessAsync(int symbolId, CancellationToken ct = default)
+        {
+            var symbol = await _db.Symbols.FirstOrDefaultAsync(s => s.Id == symbolId, ct);
+            if (symbol == null)
+                return;
+
+            symbol.NeedsBackfill = false;
+            symbol.LastBackfillSuccessUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
+        public async Task MarkNeedsBackfillAsync(int symbolId, CancellationToken ct = default)
+        {
+            var symbol = await _db.Symbols.FirstOrDefaultAsync(s => s.Id == symbolId, ct);
+            if (symbol == null)
+                return;
+
+            symbol.NeedsBackfill = true;
+            await _db.SaveChangesAsync(ct);
+        }
         public async Task<List<string>> GetAllCompanyNamesAsync(CancellationToken ct = default)
         {
             return await _db.Symbols
