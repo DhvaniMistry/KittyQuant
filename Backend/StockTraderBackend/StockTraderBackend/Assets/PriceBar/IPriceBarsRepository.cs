@@ -32,6 +32,11 @@
             int symbolId,
             string timeframe,
             CancellationToken ct = default);
+        Task<int> DeleteBarsOlderThanAsync(
+            int symbolId,
+            string timeframe,
+            DateTime cutoffUtc,
+            CancellationToken ct = default);
 
     }
 

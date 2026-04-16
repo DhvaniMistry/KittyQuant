@@ -132,6 +132,13 @@ namespace StockTraderBackend.MarketData.Backfill
                         symbol.Ticker);
                 }
 
+
+                await _priceBarsRepository.DeleteBarsOlderThanAsync(
+                    symbolId,
+                    "1d",
+                    desiredOldestTradingDay,
+                    ct);
+
                 await _symbolsRepository.MarkBackfillSuccessAsync(symbolId, ct);
             }
             catch (Exception ex)
