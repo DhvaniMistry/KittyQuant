@@ -53,15 +53,18 @@ public sealed class DailyGroupedSyncRunner
             if (!symbolMap.TryGetValue(ticker, out var symbolId))
                 continue;
 
-            var tsUtc = DateTimeOffset
+            var utcDay = DateTimeOffset
                 .FromUnixTimeMilliseconds(result.TimestampUnixMs)
-                .UtcDateTime;
+                .UtcDateTime
+                .Date;
+
+            var tsUtcMidnight = DateTime.SpecifyKind(utcDay, DateTimeKind.Utc);
 
             bars.Add(new PriceBar
             {
                 SymbolId = symbolId,
                 Timeframe = "1d",
-                Ts = tsUtc,
+                Ts = tsUtcMidnight,
                 Open = result.Open,
                 High = result.High,
                 Low = result.Low,

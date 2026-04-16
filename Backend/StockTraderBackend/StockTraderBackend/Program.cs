@@ -101,9 +101,15 @@ builder.Services.AddScoped<DailyGroupedSyncRunner>();
 //backfill services
 builder.Services.AddScoped<ISymbolBackfillService, SymbolBackfillService>();
 builder.Services.AddSingleton<IMarketCalendarService, DefaultMarketCalendarService>();
-builder.Services.AddHostedService<SymbolBackfillRunner>();
 builder.Services.Configure<BackfillOptions>(
     builder.Configuration.GetSection("Backfill"));
+var backfillOptions = builder.Configuration
+    .GetSection("Backfill")
+    .Get<BackfillOptions>();
+if (backfillOptions?.EnableRunner == true)
+{
+    builder.Services.AddHostedService<SymbolBackfillRunner>();
+}
 //portfolio snapshot services
 builder.Services.AddScoped<PortfolioSnapshotRepository>();
 builder.Services.AddScoped<PortfolioSnapshotRunner>();

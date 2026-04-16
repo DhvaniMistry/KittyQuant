@@ -9,5 +9,7 @@
         public int MaxRetries { get; set; } = 3;
 
         public int BackfillYears { get; set; } = 2;
+        public bool EnableRunner { get; set; } = false;
+
     }
 }
