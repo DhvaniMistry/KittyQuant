@@ -59,7 +59,7 @@ public class PortfolioSnapshotRunner
                 PortfolioSnapshotHolding portfolioSnapshotHolding = new PortfolioSnapshotHolding(portfolioSnapshot.PortfolioId, h.ticker, h.quantity, tickersAndPrices[h.ticker]);
                 portfolioSnapshot.Holdings.Add(portfolioSnapshotHolding);
             }
-            portfolioSnapshot.TotalValue = portfolioSnapshot.Holdings.Sum(h => h.Value);
+            portfolioSnapshot.TotalValue = portfolioSnapshot.Holdings.Sum(h => h.Value) + p.cashBalance;
             await _portfolioSnapshotRepository.UpsertPortfolioSnapshot(portfolioSnapshot, ct);
         }
     }
