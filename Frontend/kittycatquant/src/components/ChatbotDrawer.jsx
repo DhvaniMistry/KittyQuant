@@ -6,10 +6,18 @@ import chatIcon from "../styles/chaticon.png";
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || "").replace(/\/$/, "");
 const HUB_URL = process.env.REACT_APP_SIGNALR_CHAT_URL || `${API_BASE}/chat`;
 
+function generateId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
 export default function ChatbotDrawer() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { id: crypto.randomUUID(), role: "assistant", text: "Hey! I’m KittyCatQuant AI. Ask me anything." }
+    {
+      id: generateId(),
+      role: "assistant",
+      text: "Hey! I’m KittyCatQuant AI. Ask me anything.",
+    },
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -62,13 +70,13 @@ export default function ChatbotDrawer() {
       setChatId(id);
     });
 
-    connection.on("ReceiveMessage", ( _, message, role) => {
+    connection.on("ReceiveMessage", (_, message, role) => {
       if (cancelled) return;
 
       setMessages((prev) => [
         ...prev,
         {
-          id: crypto.randomUUID(),
+          id: generateId(),
           role: role === "user" ? "user" : "assistant",
           text: message || "",
         },
@@ -85,7 +93,7 @@ export default function ChatbotDrawer() {
       setMessages((prev) => [
         ...prev,
         {
-          id: crypto.randomUUID(),
+          id: generateId(),
           role: "assistant",
           text: errorMessage || "Something went wrong.",
         },
@@ -173,7 +181,7 @@ export default function ChatbotDrawer() {
     setMessages((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: "user",
         text,
       },
@@ -190,7 +198,7 @@ export default function ChatbotDrawer() {
       setMessages((prev) => [
         ...prev,
         {
-          id: crypto.randomUUID(),
+          id: generateId(),
           role: "assistant",
           text: "Sorry, I couldn't get a response right now.",
         },
@@ -216,7 +224,9 @@ export default function ChatbotDrawer() {
               {hubConnected ? "Live chat connected" : "Connecting..."}
             </div>
           </div>
-          <button className="chatClose" onClick={() => setOpen(false)}>✕</button>
+          <button className="chatClose" onClick={() => setOpen(false)}>
+            ✕
+          </button>
         </div>
 
         <div className="chatBody">
