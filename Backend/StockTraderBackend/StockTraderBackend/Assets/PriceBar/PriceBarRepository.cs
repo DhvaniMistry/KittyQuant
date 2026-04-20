@@ -158,5 +158,19 @@ namespace StockTraderBackend.Assets.PriceBar
                 .Select(pb => pb.Ts)
                 .ToListAsync(ct);
         }
+
+        public async Task<int> DeleteBarsOlderThanAsync(
+            int symbolId,
+            string timeframe,
+            DateTime cutoffUtc,
+            CancellationToken ct = default)
+        {
+            return await _db.PriceBars
+                .Where(x =>
+                    x.SymbolId == symbolId &&
+                    x.Timeframe == timeframe &&
+                    x.Ts < cutoffUtc)
+                .ExecuteDeleteAsync(ct);
+        }
     }
 }

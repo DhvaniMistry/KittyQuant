@@ -13,6 +13,7 @@ namespace StockTraderBackend.Data
     using Microsoft.EntityFrameworkCore;
     using StockTraderBackend.Assets.PriceBar.Models;
     using StockTraderBackend.Assets.Symbols.Model;
+    using StockTraderBackend.MarketData.StockSplits.Models;
     using StockTraderBackend.Portfolios;
 
     public class AppDbContext : DbContext
@@ -32,6 +33,7 @@ namespace StockTraderBackend.Data
         public DbSet<PortfolioSnapshotHolding> PortfolioSnapshotHoldings => Set<PortfolioSnapshotHolding>();
         public DbSet<ChatHistory> ChatHistories => Set<ChatHistory>();
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+        public DbSet<StockSplit> StockSplits => Set<StockSplit>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -364,6 +366,49 @@ namespace StockTraderBackend.Data
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            });
+
+            modelBuilder.Entity<StockSplit>(e =>
+            {
+                e.ToTable("stock_splits");
+
+                e.HasKey(x => x.Id);
+
+                e.Property(x => x.EffectiveDate)
+                    .IsRequired();
+
+                e.Property(x => x.SplitFrom)
+                    .HasColumnType("numeric(18,6)")
+                    .IsRequired();
+
+                e.Property(x => x.SplitTo)
+                    .HasColumnType("numeric(18,6)")
+                    .IsRequired();
+
+                e.Property(x => x.SplitFactor)
+                    .HasColumnType("numeric(18,6)")
+                    .IsRequired();
+
+                e.Property(x => x.MassiveSplitId)
+                    .HasMaxLength(100);
+
+                e.Property(x => x.DetectedAtUtc)
+                    .HasColumnType("timestamptz")
+                    .HasDefaultValueSql("now()");
+
+                // prevent duplicate splits
+                e.HasIndex(x => new { x.SymbolId, x.EffectiveDate })
+                    .IsUnique();
+
+                // optional but helpful if vendor gives stable IDs
+                e.HasIndex(x => x.MassiveSplitId)
+                    .IsUnique()
+                    .HasFilter("\"MassiveSplitId\" IS NOT NULL");
+
+                e.HasOne(x => x.Symbol)
+                    .WithMany(s => s.StockSplits)
+                    .HasForeignKey(x => x.SymbolId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

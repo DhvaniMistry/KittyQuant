@@ -14,6 +14,9 @@
         Task MarkBackfillAttemptAsync(int symbolId, CancellationToken ct = default);
         Task MarkBackfillSuccessAsync(int symbolId, CancellationToken ct = default);
         Task MarkNeedsBackfillAsync(int symbolId, CancellationToken ct = default);
+        Task<List<SymbolRow>> GetActiveSymbolsByTickersAsync(IEnumerable<string> tickers,CancellationToken ct = default);
+        Task MarkSplitScanUtcAsync(int symbolId,CancellationToken ct = default);
+        Task MarkSplitDetectedAsync(int symbolId,CancellationToken ct = default);
     }
 
     public sealed record SymbolRow(int Id, string Ticker);
