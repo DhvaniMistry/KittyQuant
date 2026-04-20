@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
-import LearnHint from "../components/LearnHint";import "../styles/dashboard.css";
+import LearnHint from "../components/LearnHint";
+import "../styles/dashboard.css";
 import PriceChart from "../components/PriceChart2";
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || "";
@@ -16,8 +17,13 @@ function pctText(n) {
   return `${sign}${n.toFixed(2)}%`;
 }
 
-function safeTime(d) {
-  return d ? d.toLocaleTimeString() : "loading…";
+function formatTime(d) {
+  if (!d) return "loading…";
+  return d.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 function makeAuthHeaders(token) {
@@ -60,37 +66,50 @@ async function fetch2Bars(symbol, token) {
       : 0;
 
   return {
-    symbol,
+    symbol: String(symbol).toUpperCase(),
     price: Number.isFinite(price) ? price : null,
     change: Number.isFinite(change) ? change : null,
     changePct: Number.isFinite(changePct) ? changePct : null,
-    updatedAt: new Date().toISOString(),
+    updatedAt: new Date(),
   };
 }
 
 export default function Dashboard() {
-  const userId = localStorage.getItem("kcq_userId");
   const token = localStorage.getItem("kcq_token");
+  const storedUserId = localStorage.getItem("kcq_userId");
   const { learnMode } = useOutletContext();
-  
+
+  const userId = useMemo(() => {
+    if (storedUserId) return storedUserId;
+
+    try {
+      const user = JSON.parse(localStorage.getItem("kcq_user") || "{}");
+      return user.userId || "";
+    } catch {
+      return "";
+    }
+  }, [storedUserId]);
+
   const [tab, setTab] = useState("portfolio");
 
-  // Backend portfolio state
   const [cash, setCash] = useState(null);
   const [holdings, setHoldings] = useState([]);
   const [holdingValue, setHoldingValue] = useState(0);
 
-  // Quotes & chart state
+  const [watchlists, setWatchlists] = useState([]);
+  const [selectedWatchlistId, setSelectedWatchlistId] = useState(null);
+  const [watchlistStocks, setWatchlistStocks] = useState([]);
+
   const [quotes, setQuotes] = useState([]);
   const [chartData, setChartData] = useState([]);
-  const [quotesLoading, setQuotesLoading] = useState(true);
-  const [chartLoading, setChartLoading] = useState(true);
   const [portfolioLoading, setPortfolioLoading] = useState(true);
 
   const [error, setError] = useState(null);
-  const [lastUpdatedQuotes, setLastUpdatedQuotes] = useState(null);
-  const [lastUpdatedChart, setLastUpdatedChart] = useState(null);
-  const [lastUpdatedPortfolio, setLastUpdatedPortfolio] = useState(null);
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  const [enrichedStocks, setEnrichedStocks] = useState([]);
+  const [loadingWatchlistStocks, setLoadingWatchlistStocks] = useState(false);
+  const [loadingMarketData, setLoadingMarketData] = useState(false);
 
   const [portfolioId, setPortfolioId] = useState(
     localStorage.getItem("kcq_portfolioId")
@@ -99,13 +118,38 @@ export default function Dashboard() {
   const quotesTimer = useRef(null);
   const chartTimer = useRef(null);
   const portfolioTimer = useRef(null);
+  const clockTimer = useRef(null);
 
-  const WATCHLIST = useMemo(() => { //HAVE THEIR WATCHLIST
-    const defaults = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA"];
-    const fromHoldings = (holdings || []).map((h) => h.ticker).filter(Boolean);
-    const all = [...new Set([...fromHoldings, ...defaults])];
-    return all.slice(0, 8);
+  const selectedWatchlist = useMemo(
+    () =>
+      watchlists.find(
+        (w) => String(w.id ?? w.watchlistId) === String(selectedWatchlistId)
+      ) || null,
+    [watchlists, selectedWatchlistId]
+  );
+
+  const selectedWatchlistName =
+    selectedWatchlist?.name ??
+    selectedWatchlist?.title ??
+    "Watchlist";
+
+  const watchlistSymbols = useMemo(() => {
+    return (watchlistStocks || [])
+      .map((stock) => stock.symbol?.ticker ?? stock.ticker ?? null)
+      .filter(Boolean)
+      .map((s) => String(s).trim().toUpperCase());
+  }, [watchlistStocks]);
+
+  const holdingsSymbols = useMemo(() => {
+    return (holdings || [])
+      .map((h) => h.ticker)
+      .filter(Boolean)
+      .map((s) => String(s).trim().toUpperCase());
   }, [holdings]);
+
+  const quoteSymbols = useMemo(() => {
+    return [...new Set([...holdingsSymbols, ...watchlistSymbols])];
+  }, [holdingsSymbols, watchlistSymbols]);
 
   const priceMap = useMemo(() => {
     const m = new Map();
@@ -115,7 +159,7 @@ export default function Dashboard() {
 
   const holdingsValueLive = useMemo(() => {
     return (holdings || []).reduce((sum, h) => {
-      const q = priceMap.get(h.ticker);
+      const q = priceMap.get(String(h.ticker).toUpperCase());
       const px = q?.price;
       if (typeof px !== "number") return sum;
       return sum + px * (Number(h.quantity) || 0);
@@ -127,6 +171,182 @@ export default function Dashboard() {
     const hv = quotes.length ? holdingsValueLive : holdingValue;
     return c + (typeof hv === "number" ? hv : 0);
   }, [cash, holdingValue, holdingsValueLive, quotes.length]);
+
+  const fetchWatchlists = useCallback(async () => {
+    setError("");
+
+    try {
+      if (!userId) throw new Error("No logged-in user found.");
+
+      const res = await apiGet(
+        `/api/watchlists?userId=${encodeURIComponent(userId)}`,
+        token
+      );
+
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`Failed to fetch watchlists: ${res.status} - ${txt}`);
+      }
+
+      const data = await res.json();
+      const lists = Array.isArray(data) ? data : [];
+      setWatchlists(lists);
+
+      if (lists.length > 0) {
+        setSelectedWatchlistId((prev) => prev ?? (lists[0].id ?? lists[0].watchlistId));
+      } else {
+        setSelectedWatchlistId(null);
+        setWatchlistStocks([]);
+        setEnrichedStocks([]);
+      }
+    } catch (e) {
+      console.error(e);
+      setError(e.message || "Could not load watchlists.");
+      setWatchlists([]);
+      setSelectedWatchlistId(null);
+      setWatchlistStocks([]);
+      setEnrichedStocks([]);
+    } finally {
+    }
+  }, [token, userId]);
+
+  const fetchWatchlistStocks = useCallback(async (watchlistId) => {
+    setLoadingWatchlistStocks(true);
+    setError("");
+
+    try {
+      if (!watchlistId) {
+        setWatchlistStocks([]);
+        setEnrichedStocks([]);
+        return;
+      }
+
+      const res = await apiGet(
+        `/api/watchlists/${encodeURIComponent(watchlistId)}/stocks`,
+        token
+      );
+
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`Failed to fetch stocks: ${res.status} - ${txt}`);
+      }
+
+      const data = await res.json();
+      setWatchlistStocks(Array.isArray(data) ? data : []);
+    } catch (e) {
+      console.error(e);
+      setError(e.message || "Could not load watchlist stocks.");
+      setWatchlistStocks([]);
+      setEnrichedStocks([]);
+    } finally {
+      setLoadingWatchlistStocks(false);
+    }
+  }, [token]);
+
+  const enrichStocksWithMarketData = useCallback(async (stocks) => {
+    if (!Array.isArray(stocks) || stocks.length === 0) {
+      setEnrichedStocks([]);
+      return;
+    }
+
+    setLoadingMarketData(true);
+
+    try {
+      const enriched = await Promise.all(
+        stocks.map(async (stock) => {
+          const symbolId = stock.symbolId ?? stock.id ?? stock.ticker;
+          const symbol = stock.symbol?.ticker ?? stock.ticker ?? "—";
+          const name = stock.symbol?.name ?? stock.name ?? "—";
+
+          try {
+            const res = await apiGet(
+              `/api/market/bars?symbol=${encodeURIComponent(symbol)}&tf=1d&limit=2`,
+              token
+            );
+
+            if (!res.ok) {
+              return {
+                symbolId,
+                symbol,
+                name,
+                price: null,
+                change: null,
+                changePct: null,
+                volume: null,
+              };
+            }
+
+            const body = await res.json();
+            const bars = Array.isArray(body?.data) ? body.data : [];
+
+            if (bars.length === 0) {
+              return {
+                symbolId,
+                symbol,
+                name,
+                price: null,
+                change: null,
+                changePct: null,
+                volume: null,
+              };
+            }
+
+            const sorted = [...bars].sort(
+              (a, b) => new Date(a.t).getTime() - new Date(b.t).getTime()
+            );
+
+            const latest = sorted[sorted.length - 1];
+            const prev = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+
+            const price = Number(latest.c ?? latest.close ?? latest.Close);
+            const prevPrice =
+              prev != null
+                ? Number(prev.c ?? prev.close ?? prev.Close)
+                : null;
+
+            const change =
+              prevPrice != null && Number.isFinite(prevPrice)
+                ? price - prevPrice
+                : 0;
+
+            const changePct =
+              prevPrice != null &&
+              Number.isFinite(prevPrice) &&
+              prevPrice !== 0
+                ? (change / prevPrice) * 100
+                : 0;
+
+            const volume =
+              Number(latest.v ?? latest.volume ?? latest.Volume) || null;
+
+            return {
+              symbolId,
+              symbol,
+              name,
+              price,
+              change,
+              changePct,
+              volume,
+            };
+          } catch {
+            return {
+              symbolId,
+              symbol,
+              name,
+              price: null,
+              change: null,
+              changePct: null,
+              volume: null,
+            };
+          }
+        })
+      );
+
+      setEnrichedStocks(enriched);
+    } finally {
+      setLoadingMarketData(false);
+    }
+  }, [token]);
 
   const refreshPortfolio = useCallback(async () => {
     try {
@@ -146,7 +366,6 @@ export default function Dashboard() {
         setCash(0);
         setHoldingValue(0);
         setHoldings([]);
-        setLastUpdatedPortfolio(new Date());
         setError(
           "No portfolio found for this user yet (404). Backend must create one on register, or add a create-portfolio endpoint."
         );
@@ -159,10 +378,11 @@ export default function Dashboard() {
       }
 
       const dto = await res.json();
+
       if (dto?.portfolioId) {
-      localStorage.setItem("kcq_portfolioId", dto.portfolioId);
-      setPortfolioId(dto.portfolioId);
-    }
+        localStorage.setItem("kcq_portfolioId", dto.portfolioId);
+        setPortfolioId(dto.portfolioId);
+      }
 
       setCash(typeof dto?.cashBalance === "number" ? dto.cashBalance : 0);
       setHoldingValue(typeof dto?.holdingValue === "number" ? dto.holdingValue : 0);
@@ -176,7 +396,6 @@ export default function Dashboard() {
         }))
       );
 
-      setLastUpdatedPortfolio(new Date());
     } catch (e) {
       console.error(e);
       setError(e?.message || String(e));
@@ -187,11 +406,15 @@ export default function Dashboard() {
 
   const refreshQuotes = useCallback(async () => {
     try {
-      setQuotesLoading(true);
       setError(null);
 
+      if (!quoteSymbols.length) {
+        setQuotes([]);
+        return;
+      }
+
       const results = await Promise.allSettled(
-        WATCHLIST.map((s) => fetch2Bars(s, token))
+        quoteSymbols.map((symbol) => fetch2Bars(symbol, token))
       );
 
       const ok = results
@@ -200,23 +423,19 @@ export default function Dashboard() {
         .filter((q) => q && typeof q.symbol === "string");
 
       setQuotes(ok);
-      setLastUpdatedQuotes(new Date());
     } catch (e) {
       console.error(e);
       setError(e?.message || String(e));
     } finally {
-      setQuotesLoading(false);
     }
-  }, [WATCHLIST, token]);
+  }, [quoteSymbols, token]);
 
   const refreshChart = useCallback(async () => {
     try {
-      setChartLoading(true);
       setError(null);
 
       if (!portfolioId) {
         setChartData([]);
-        setLastUpdatedChart(new Date());
         return;
       }
 
@@ -295,50 +514,65 @@ export default function Dashboard() {
       }
 
       setChartData(enriched);
-      setLastUpdatedChart(new Date());
     } catch (e) {
       console.error(e);
       setError(e?.message || String(e));
       setChartData([]);
     } finally {
-      setChartLoading(false);
     }
   }, [portfolioId, token, totalValue]);
 
   useEffect(() => {
+    fetchWatchlists();
     refreshPortfolio();
-    refreshQuotes();
+  }, [fetchWatchlists, refreshPortfolio]);
+
+  useEffect(() => {
+    enrichStocksWithMarketData(watchlistStocks);
+  }, [watchlistStocks, enrichStocksWithMarketData]);
+
+  useEffect(() => {
+    if (selectedWatchlistId) {
+      fetchWatchlistStocks(selectedWatchlistId);
+    } else {
+      setWatchlistStocks([]);
+    }
+  }, [selectedWatchlistId, fetchWatchlistStocks]);
+
+  useEffect(() => {
+    if (quoteSymbols.length) {
+      refreshQuotes();
+    } else {
+      setQuotes([]);
+    }
+  }, [quoteSymbols, refreshQuotes]);
+
+  useEffect(() => {
     refreshChart();
 
     quotesTimer.current = setInterval(refreshQuotes, 90_000);
     chartTimer.current = setInterval(refreshChart, 600_000);
     portfolioTimer.current = setInterval(refreshPortfolio, 120_000);
+    clockTimer.current = setInterval(() => setCurrentTime(new Date()), 1000);
 
     return () => {
       if (quotesTimer.current) clearInterval(quotesTimer.current);
       if (chartTimer.current) clearInterval(chartTimer.current);
       if (portfolioTimer.current) clearInterval(portfolioTimer.current);
+      if (clockTimer.current) clearInterval(clockTimer.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (portfolioId) {
-      refreshChart();
-    } else {
-      setChartData([]);
-    }
-  }, [portfolioId, refreshChart]);
+  }, [refreshQuotes, refreshChart, refreshPortfolio]);
 
   const portfolioRows = useMemo(() => {
     return (holdings || []).map((h) => {
-      const q = priceMap.get(h.ticker);
+      const q = priceMap.get(String(h.ticker).toUpperCase());
       const price = q?.price;
       const value = typeof price === "number" ? price * h.quantity : null;
 
       const costBasis = (Number(h.avgBuyPrice) || 0) * (Number(h.quantity) || 0);
       const ret = typeof value === "number" ? value - costBasis : null;
-      const retPct = typeof value === "number" && costBasis !== 0 ? (ret / costBasis) * 100 : null;
+      const retPct =
+        typeof value === "number" && costBasis !== 0 ? (ret / costBasis) * 100 : null;
 
       return {
         symbol: h.ticker,
@@ -356,181 +590,222 @@ export default function Dashboard() {
 
   return (
     <div className="main">
-        <p className="topNote">
-          {error ? (
-            <span className="errorText">Data error: {String(error)}</span>
-          ) : (
-            <>
-              Portfolio: {safeTime(lastUpdatedPortfolio)}
-              {" · "}
-              Quotes: {safeTime(lastUpdatedQuotes)}
-              {" · "}
-              Chart: {safeTime(lastUpdatedChart)}
-            </>
-          )}
-        </p>
+      <p className="topNote">
+        {error ? (
+          <span className="errorText">Data error: {String(error)}</span>
+        ) : (
+          <>
+            Portfolio: {formatTime(currentTime)}
+          </>
+        )}
+      </p>
 
-        <div className="btnRow">
-          <button className="btn" onClick={refreshPortfolio} disabled={portfolioLoading}>
-            {portfolioLoading ? "Refreshing portfolio…" : "Refresh portfolio"}
-          </button>
-          <button className="btn" onClick={refreshQuotes} disabled={quotesLoading}>
-            {quotesLoading ? "Refreshing quotes…" : "Refresh quotes"}
-          </button>
-          <button className="btn" onClick={refreshChart} disabled={chartLoading}>
-            {chartLoading ? "Refreshing chart…" : `Refresh portfolio chart`}
-          </button>
+      <LearnHint
+        enabled={learnMode}
+        text="This chart shows how the total value of your portfolio has changed over time using daily portfolio snapshots."
+        width={300}
+      >
+        <div className="chartCard">
+          <PriceChart data={chartData} />
+          <div
+            style={{
+              padding: "6px 2px 2px",
+              color: "rgba(231,238,252,.55)",
+              fontSize: 12,
+            }}
+          >
+            Portfolio value history · daily snapshots
+          </div>
         </div>
+      </LearnHint>
 
+      <div className="kpiRow">
         <LearnHint
           enabled={learnMode}
-          text="This chart shows how the total value of your portfolio has changed over time using daily portfolio snapshots."
-          width={300}>
-          <div className="chartCard">
-            <PriceChart data={chartData} />
-            <div style={{ padding: "6px 2px 2px", color: "rgba(231,238,252,.55)", fontSize: 12 }}>
-              Portfolio value history · daily snapshots
-            </div>
+          text="Total value is the combined value of your cash plus the current market value of all stocks you hold."
+        >
+          <div className="kpiCard">
+            <div className="kpiLabel">Total value</div>
+            <div className="kpiValue">{money(totalValue)}</div>
+            <div className="kpiSub">Cash + holdings market value</div>
           </div>
         </LearnHint>
 
-        <div className="kpiRow">
-          <LearnHint
-            enabled={learnMode}
-            text="Total value is the combined value of your cash plus the current market value of all stocks you hold.">
-            <div className="kpiCard">
-              <div className="kpiLabel">Total value</div>
-              <div className="kpiValue">{money(totalValue)}</div>
-              <div className="kpiSub">Cash + holdings market value</div>
-            </div>
-          </LearnHint>
+        <LearnHint
+          enabled={learnMode}
+          text="Cash is your available buying power. This is how much money is currently ready to invest."
+        >
+          <div className="kpiCard">
+            <div className="kpiLabel">Cash</div>
+            <div className="kpiValue">{money(cash)}</div>
+            <div className="kpiSub">Available buying power</div>
+          </div>
+        </LearnHint>
 
-          <LearnHint
-            enabled={learnMode}
-            text="Cash is your available buying power. This is how much money is currently ready to invest.">
-            <div className="kpiCard">
-              <div className="kpiLabel">Cash</div>
-              <div className="kpiValue">{money(cash)}</div>
-              <div className="kpiSub">Available buying power</div>
+        <LearnHint
+          enabled={learnMode}
+          text="Holdings value is the current market value of the stocks you own, based on either live quotes or backend calculations."
+        >
+          <div className="kpiCard">
+            <div className="kpiLabel">Holdings value</div>
+            <div className="kpiValue">
+              {money(quotes.length ? holdingsValueLive : holdingValue)}
             </div>
-          </LearnHint>
-
-          <LearnHint
-            enabled={learnMode}
-            text="Holdings value is the current market value of the stocks you own, based on either live quotes or backend calculations.">
-            <div className="kpiCard">
-              <div className="kpiLabel">Holdings value</div>
-              <div className="kpiValue">{money(quotes.length ? holdingsValueLive : holdingValue)}</div>
-              <div className="kpiSub">{quotes.length ? "Based on latest quotes" : "Backend computed"}</div>
+            <div className="kpiSub">
+              {quotes.length ? "Based on latest quotes" : "Backend computed"}
             </div>
-          </LearnHint>
-        </div>
+          </div>
+        </LearnHint>
+      </div>
 
-        <div className="tabs">
-          <LearnHint
-            enabled={learnMode}
-            text="Portfolio shows the stocks you currently own, including shares, value, daily change, and overall return."
-            width={280}>
-            <div className={`tab ${tab === "portfolio" ? "active" : ""}`} onClick={() => setTab("portfolio")}>
-              Portfolio
-            </div>
-          </LearnHint>
+      <div className="tabs">
+        <LearnHint
+          enabled={learnMode}
+          text="Portfolio shows the stocks you currently own, including shares, value, daily change, and overall return."
+          width={280}
+        >
+          <div
+            className={`tab ${tab === "portfolio" ? "active" : ""}`}
+            onClick={() => setTab("portfolio")}
+          >
+            Portfolio
+          </div>
+        </LearnHint>
 
-          <LearnHint
-            enabled={learnMode}
-            text="Watchlist shows stocks you are monitoring but may not own yet."
-            width={240}>
-            <div className={`tab ${tab === "watchlist" ? "active" : ""}`} onClick={() => setTab("watchlist")}>
-              Watchlist
-            </div>
-          </LearnHint>
-        </div>
+        <LearnHint
+          enabled={learnMode}
+          text="Watchlist shows stocks you are monitoring but may not own yet."
+          width={240}
+        >
+          <div
+            className={`tab ${tab === "watchlist" ? "active" : ""}`}
+            onClick={() => setTab("watchlist")}
+          >
+            Watchlist
+          </div>
+        </LearnHint>
+      </div>
+           {tab === "watchlist" && watchlists.length > 1 && (
+              <div className="miniWatchlistTabs">
+                {watchlists.map((w) => {
+                  const id = w.id ?? w.watchlistId;
+                  const name = w.name ?? w.title ?? `Watchlist ${id}`;
+                  const active = String(id) === String(selectedWatchlistId);
 
-        <div className="tableWrap">
-          {tab === "portfolio" ? (
-            <table className="table2">
-              <thead>
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`miniWatchlistTab ${active ? "active" : ""}`}
+                      onClick={() => setSelectedWatchlistId(id)}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+      <div className="tableWrap">
+        {tab === "portfolio" ? (
+          <table className="table2">
+            <thead>
+              <tr align ="center">
+                <th>Symbol</th>
+                <th>Shares</th>
+                <th>Value</th>
+                <th>Today</th>
+                <th>Return</th>
+                <th>Price/Share</th>
+              </tr>
+            </thead>
+            <tbody align ="center">
+              {portfolioLoading ? (
                 <tr>
-                  <th>Symbol</th>
-                  <th>Shares</th>
-                  <th>Value</th>
-                  <th>Today</th>
-                  <th>Return</th>
-                  <th>Price/Share</th>
+                  <td colSpan="6">Loading portfolio…</td>
                 </tr>
-              </thead>
-              <tbody>
-                {portfolioLoading ? (
-                  <tr>
-                    <td colSpan="6">Loading portfolio…</td>
+              ) : portfolioRows.length === 0 ? (
+                <tr>
+                  <td colSpan="6">No holdings yet.</td>
+                </tr>
+              ) : (
+                portfolioRows.map((r) => (
+                  <tr key={r.symbol}>
+                    <td><strong>{r.symbol}</strong></td>
+                    <td>{r.shares}</td>
+                    <td>{money(r.value)}</td>
+                    <td className={typeof r.today === "number" && r.today >= 0 ? "pos" : "neg"}>
+                      {money(r.today)} ({pctText(r.todayPct)})
+                    </td>
+                    <td className={typeof r.ret === "number" && r.ret >= 0 ? "pos" : "neg"}>
+                      {money(r.ret)} ({pctText(r.retPct)})
+                    </td>
+                    <td>{money(r.price)}</td>
                   </tr>
-                ) : portfolioRows.length === 0 ? (
-                  <tr>
-                    <td colSpan="6">No holdings yet.</td>
-                  </tr>
-                ) : (
-                  portfolioRows.map((r) => (
-                    <tr key={r.symbol}>
-                      <td>
-                        <strong>{r.symbol}</strong>
-                      </td>
-                      <td>{r.shares}</td>
-                      <td>{money(r.value)}</td>
-                      <td className={typeof r.today === "number" && r.today >= 0 ? "pos" : "neg"}>
-                        {money(r.today)} ({pctText(r.todayPct)})
-                      </td>
-                      <td className={typeof r.ret === "number" && r.ret >= 0 ? "pos" : "neg"}>
-                        {money(r.ret)} ({pctText(r.retPct)})
-                      </td>
-                      <td>{money(r.price)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          ) : (
-            <table className="table2">
+                ))
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <>
+ 
+            <table className="table2 watchlistTable">
               <thead>
                 <tr>
                   <th>Symbol</th>
+                  <th>Name</th>
                   <th>Price</th>
                   <th>Change</th>
-                  <th>Updated</th>
+                  <th>% Change</th>
                 </tr>
               </thead>
               <tbody>
-                {quotesLoading ? (
+                {loadingWatchlistStocks || loadingMarketData ? (
                   <tr>
-                    <td colSpan="4">Loading quotes…</td>
+                    <td colSpan="5" className="emptyRow">Loading stocks…</td>
                   </tr>
-                ) : quotes.length === 0 ? (
+                ) : enrichedStocks.length === 0 ? (
                   <tr>
-                    <td colSpan="4">No data (check API_BASE / CORS / endpoint routing).</td>
+                    <td colSpan="5" className="emptyRow">
+                      {selectedWatchlistId
+                        ? `No stocks in ${selectedWatchlistName}.`
+                        : "No watchlist data available."}
+                    </td>
                   </tr>
                 ) : (
-                  quotes.map((q) => (
-                    <tr key={q.symbol}>
-                      <td>
-                        <strong>{q.symbol}</strong>
-                      </td>
-                      <td>{money(q.price)}</td>
-                      <td className={typeof q.change === "number" && q.change >= 0 ? "pos" : "neg"}>
-                        {money(q.change)} ({pctText(q.changePct)})
-                      </td>
-                      <td className="mutedCell">
-                        {q.updatedAt ? String(q.updatedAt).slice(11, 19) : "—"}
-                      </td>
-                    </tr>
-                  ))
+                  enrichedStocks.map((stock) => {
+                    const isPos = typeof stock.change === "number" && stock.change >= 0;
+                    const isNeg = typeof stock.change === "number" && stock.change < 0;
+
+                    return (
+                      <tr key={stock.symbolId}>
+                        <td className="symbolCell">
+                          <strong>{stock.symbol}</strong>
+                        </td>
+                        <td>{stock.name}</td>
+                        <td className="priceCell">{money(stock.price)}</td>
+                        <td className={isPos ? "pos" : isNeg ? "neg" : ""}>
+                          {typeof stock.change === "number"
+                            ? `${stock.change >= 0 ? "+" : ""}${money(stock.change)}`
+                            : "—"}
+                        </td>
+                        <td className={isPos ? "pos" : isNeg ? "neg" : ""}>
+                          {typeof stock.changePct === "number"
+                            ? `${stock.changePct >= 0 ? "+" : ""}${stock.changePct.toFixed(2)}%`
+                            : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
-          )}
-        </div>
+          </>
+        )}
+      </div>
 
-        <div className="footerNote">
-          Auto-refresh: portfolio every 2 min · quotes every 90s · chart every 10 min.
-        </div>
+      <div className="footerNote">
+        Auto-refresh: portfolio every 2 min · quotes every 90s · chart every 10 min.
+      </div>
     </div>
   );
 }
