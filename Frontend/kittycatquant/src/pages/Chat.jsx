@@ -67,6 +67,10 @@ function PencilIcon({ size = 16 }) {
   );
 }
 
+function generateId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
 function SearchIcon({ size = 16 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -107,15 +111,22 @@ function ImageIcon({ size = 16 }) {
 
 function normalizeThread(thread) {
   const messages = Array.isArray(thread?.messages) ? thread.messages : [];
-  const lastMessage = messages[messages.length - 1];
-
+  const latestTs = messages.length
+    ? Math.max(
+        ...messages.map((m) =>
+          m?.timestamp ? new Date(m.timestamp).getTime() : 0
+        )
+      )
+    : Date.now();
   return {
-    id: thread?.id ?? crypto.randomUUID(),
+    id: thread?.id ?? generateId(),
     title: thread?.sessionName || "New chat",
-    updatedAt: lastMessage?.timestamp
-      ? new Date(lastMessage.timestamp).getTime()
-      : Date.now(),
+    updatedAt: latestTs,
   };
+}
+
+function sortMessagesByTimestamp(messages) {
+  return [...messages].sort((a, b) => a.ts - b.ts);
 }
 
 function normalizeMessage(message) {
@@ -123,7 +134,7 @@ function normalizeMessage(message) {
   const role = rawRole === "user" ? "you" : "ai";
 
   return {
-    id: message?.id || crypto.randomUUID(),
+    id: message?.id || generateId(),
     role,
     type: message?.type === "image" ? "image" : "text",
     text: message?.message || message?.text || "",
@@ -164,7 +175,10 @@ export default function Chat() {
     [threads, activeId]
   );
 
-  const activeMessages = messagesByChat[activeId] || [];
+  const activeMessages = useMemo(
+    () => sortMessagesByTimestamp(messagesByChat[activeId] || []),
+    [messagesByChat, activeId]
+  );
 
 
   useEffect(() => {
@@ -217,12 +231,11 @@ export default function Chat() {
       setSearch("");
     });
 
-    connection.on("ReceiveMessage", ( _ , message, role, timestamp) => {
-      const currentChatId = activeIdRef.current;
-      if (cancelled || !currentChatId) return;
+    connection.on("ReceiveMessage", (chatId, message, role, timestamp) => {
+      if (cancelled || !chatId) return;
 
       const nextMessage = {
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: role === "user" ? "you" : "ai",
         type: "text",
         text: message || "",
@@ -231,10 +244,14 @@ export default function Chat() {
 
       setMessagesByChat((prev) => ({
         ...prev,
-        [currentChatId]: [...(prev[currentChatId] || []), nextMessage],
+        [chatId]: sortMessagesByTimestamp([
+          ...(prev[chatId] || []),
+          nextMessage,
+        ]),
       }));
 
-      if (role !== "user") {
+      // only stop spinner if this is the active chat
+      if (chatId === activeIdRef.current && role !== "user") {
         setSending(false);
       }
     });
@@ -244,17 +261,20 @@ export default function Chat() {
       if (cancelled || !currentChatId) return;
 
       const errorMessageObj = {
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: "ai",
         type: "text",
         text: errorMessage || "Something went wrong.",
         ts: Date.now(),
       };
 
-      setMessagesByChat((prev) => ({
-        ...prev,
-        [currentChatId]: [...(prev[currentChatId] || []), errorMessageObj],
-      }));
+    setMessagesByChat((prev) => ({
+      ...prev,
+      [currentChatId]: sortMessagesByTimestamp([
+        ...(prev[currentChatId] || []),
+        errorMessageObj,
+      ]),
+    }));
 
       setSending(false);
     });
@@ -361,7 +381,7 @@ export default function Chat() {
 
       const data = await res.json();
       const normalizedMessages = Array.isArray(data?.messages)
-        ? data.messages.map(normalizeMessage)
+        ? sortMessagesByTimestamp(data.messages.map(normalizeMessage))
         : [];
 
       setMessagesByChat((prev) => ({
@@ -473,7 +493,7 @@ export default function Chat() {
     }
 
     const optimisticUserMessage = {
-      id: crypto.randomUUID(),
+      id: generateId(),
       role: "you",
       type: "text",
       text,
@@ -488,7 +508,10 @@ export default function Chat() {
 
     setMessagesByChat((prev) => ({
       ...prev,
-      [activeId]: [...(prev[activeId] || []), optimisticUserMessage],
+      [activeId]: sortMessagesByTimestamp([
+        ...(prev[activeId] || []),
+        optimisticUserMessage,
+      ]),
     }));
 
     setThreads((prev) =>
@@ -513,7 +536,7 @@ export default function Chat() {
       console.error("Error sending message:", error);
 
       const errorMessage = {
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: "ai",
         type: "text",
         text: "Sorry, I couldn't get a response right now.",
@@ -522,7 +545,10 @@ export default function Chat() {
 
       setMessagesByChat((prev) => ({
         ...prev,
-        [activeId]: [...(prev[activeId] || []), errorMessage],
+        [activeId]: sortMessagesByTimestamp([
+          ...(prev[activeId] || []),
+          errorMessage,
+        ]),
       }));
 
       setSending(false);
@@ -531,7 +557,7 @@ export default function Chat() {
 
   function generateImage() {
     const aiImageMessage = {
-      id: crypto.randomUUID(),
+      id: generateId(),
       role: "ai",
       type: "image",
       imageUrl:
@@ -542,7 +568,10 @@ export default function Chat() {
 
     setMessagesByChat((prev) => ({
       ...prev,
-      [activeId]: [...(prev[activeId] || []), aiImageMessage],
+      [activeId]: sortMessagesByTimestamp([
+        ...(prev[activeId] || []),
+        aiImageMessage,
+      ]),
     }));
   }
 
