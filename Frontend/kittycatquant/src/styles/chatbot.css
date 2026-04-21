@@ -2,8 +2,8 @@
   position: fixed;
   right: 18px;
   bottom: 18px;
-  width: 58px;
-  height: 58px;
+  width: 90px;
+  height: 90px;
   border-radius: 18px;
   border: 1px solid rgba(255,255,255,.10);
   background: linear-gradient(180deg, rgba(110,168,254,.30), rgba(110,168,254,.20));
@@ -19,6 +19,14 @@
 .chatFab:hover{
   transform: translateY(-3px);
   background: linear-gradient(180deg, rgba(110,168,254,.45), rgba(110,168,254,.30));
+}
+
+.chatFabIcon{
+  width: 99%;
+  height: 99%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 
 .chatOverlay{
@@ -133,4 +141,29 @@
   color: rgba(231,238,252,1);
   cursor: pointer;
 }
-.chatSend:hover{ background: rgba(255,255,255,.10); }
+
+.chatSend:hover{
+  background: rgba(255,255,255,.10);
+}
+
+@media (max-width: 600px){
+  .chatFab{
+    right: 12px;
+    bottom: 12px;
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+  }
+
+  .chatDrawer{
+    width: 100vw;
+  }
+
+  .chatInputRow{
+    grid-template-columns: 1fr;
+  }
+
+  .chatSend{
+    width: 100%;
+  }
+}

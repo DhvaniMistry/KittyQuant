@@ -27,6 +27,7 @@ export default function ChatbotDrawer() {
   const endRef = useRef(null);
   const connectionRef = useRef(null);
   const createdChatRef = useRef(false);
+  const chatIdRef = useRef(null);
 
   const user = useMemo(() => {
     try {
@@ -39,6 +40,10 @@ export default function ChatbotDrawer() {
   const userId = localStorage.getItem("kcq_userId") || user.userId || null;
 
   useEffect(() => {
+    chatIdRef.current = chatId;
+  }, [chatId]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, open]);
 
@@ -46,6 +51,7 @@ export default function ChatbotDrawer() {
     function onKey(e) {
       if (e.key === "Escape") setOpen(false);
     }
+
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -70,8 +76,17 @@ export default function ChatbotDrawer() {
       setChatId(id);
     });
 
-    connection.on("ReceiveMessage", (_, message, role) => {
+    connection.on("ReceiveMessage", (incomingChatId, message, role) => {
       if (cancelled) return;
+
+      const currentChatId = chatIdRef.current;
+      if (
+        incomingChatId &&
+        currentChatId &&
+        String(incomingChatId) !== String(currentChatId)
+      ) {
+        return;
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -224,6 +239,7 @@ export default function ChatbotDrawer() {
               {hubConnected ? "Live chat connected" : "Connecting..."}
             </div>
           </div>
+
           <button className="chatClose" onClick={() => setOpen(false)}>
             ✕
           </button>
