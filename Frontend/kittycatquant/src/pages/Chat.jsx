@@ -428,7 +428,7 @@ export default function Chat() {
     }
 
     try {
-      await connectionRef.current.invoke("CreateChat", userId, "New chat", selectedMode,);
+      await connectionRef.current.invoke("CreateChat", userId, "New chat", selectedMode);
     } catch (error) {
       console.error("Error creating chat:", error);
     }
