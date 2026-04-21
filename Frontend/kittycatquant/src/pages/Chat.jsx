@@ -160,6 +160,16 @@ export default function Chat() {
   const messagesWrapRef = useRef(null);
   const activeIdRef = useRef(null);
 
+  const [selectedMode, setSelectedMode] = useState("general"); 
+
+  const MODE_OPTIONS = [
+    { id: "1", label: "General" },
+    { id: "2", label: "2" },
+    { id: "3", label: "3" },
+    { id: "4", label: "4" },
+    { id: "5", label: "5" },
+  ];
+
   const user = useMemo(() => {
     try {
       return JSON.parse(localStorage.getItem("kcq_user") || "{}");
@@ -418,7 +428,7 @@ export default function Chat() {
     }
 
     try {
-      await connectionRef.current.invoke("CreateChat", userId, "New chat");
+      await connectionRef.current.invoke("CreateChat", userId, "New chat", selectedMode,);
     } catch (error) {
       console.error("Error creating chat:", error);
     }
@@ -531,7 +541,12 @@ export default function Chat() {
     }
 
     try {
-      await connection.invoke("SendMessage", userId, activeId, text);
+      const payload = {
+        message: text,
+        modeId: selectedMode,
+      };
+
+      await connection.invoke("SendMessage", userId, activeId, payload);
     } catch (error) {
       console.error("Error sending message:", error);
 
@@ -554,7 +569,6 @@ export default function Chat() {
       setSending(false);
     }
   }
-
   function generateImage() {
     const aiImageMessage = {
       id: generateId(),
@@ -613,6 +627,42 @@ export default function Chat() {
             </span>
           </div>
         </div>
+      </div>
+
+      <div
+        style={{
+          marginTop: 12,
+          marginBottom: 12,
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 8,
+        }}
+      >
+        {MODE_OPTIONS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => setSelectedMode(option.id)}
+            style={{
+              padding: "8px 12px",
+              borderRadius: 999,
+              border:
+                selectedMode === option.id
+                  ? "1px solid rgba(110,168,254,.45)"
+                  : "1px solid rgba(255,255,255,.10)",
+              background:
+                selectedMode === option.id
+                  ? "rgba(110,168,254,.20)"
+                  : "rgba(255,255,255,.04)",
+              color: "rgba(231,238,252,.95)",
+              cursor: "pointer",
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
 
       <div className="kcqChatBody">
