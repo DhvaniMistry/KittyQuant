@@ -13,14 +13,12 @@ public class AIClient : IAIClient
     private readonly AIOptions _options;
     private readonly ILogger<AIClient> _logger;
     private readonly LlmToolDispatcher _toolDispatcher;
-    private readonly ChatService _chatService;
 
-    public AIClient(IOptions<AIOptions> options,ILogger<AIClient> logger,LlmToolDispatcher toolDispatcher, ChatService chatService)
+    public AIClient(IOptions<AIOptions> options,ILogger<AIClient> logger,LlmToolDispatcher toolDispatcher)
     {
         _options = options.Value;
         _logger = logger;
         _toolDispatcher = toolDispatcher;
-        _chatService = chatService;
 
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
             throw new InvalidOperationException("AI ApiKey missing");

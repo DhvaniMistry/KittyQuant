@@ -65,7 +65,7 @@ builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<PortfolioRepository>();
 builder.Services.AddScoped<TradeRepository>();
 
-builder.Services.AddScoped<PortfolioService>();
+builder.Services.AddScoped<IPortfolioService, PortfolioService>(); 
 builder.Services.AddScoped<StockAPIService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<UserService>();
