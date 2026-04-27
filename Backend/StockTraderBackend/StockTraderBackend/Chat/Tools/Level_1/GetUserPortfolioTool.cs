@@ -2,7 +2,7 @@
 using StockTraderBackend.Chat.LLMTools;
 using StockTraderBackend.Portfolios;
 
-namespace StockTraderBackend.Chat.Tools;
+namespace StockTraderBackend.Chat.Tools.Level_1;
 
 public sealed class GetUserPortfolioTool : ILlmTool
 {

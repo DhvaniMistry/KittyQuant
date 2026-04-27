@@ -9,6 +9,7 @@ using StockTraderBackend.Chat;
 using StockTraderBackend.Chat.AI;
 using StockTraderBackend.Chat.LLMTools;
 using StockTraderBackend.Chat.Tools;
+using StockTraderBackend.Chat.Tools.Level_1;
 using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Backfill;
 using StockTraderBackend.MarketData.Calendar;
@@ -141,7 +142,10 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 //LLM Tools services
+builder.Services.AddScoped<ILlmTool, GetSymbolTool>();
+builder.Services.AddScoped<ILlmTool, ListSymbolsTool>();
 builder.Services.AddScoped<ILlmTool, GetUserPortfolioTool>();
+builder.Services.AddScoped<ILlmTool, GetRandomSymbolsTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 
