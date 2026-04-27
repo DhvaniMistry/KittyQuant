@@ -14,7 +14,7 @@ public class PortfolioDTO
     public List<Holding> holdings { get; set; }
     public decimal holdingValue { get; set; }
     
-    public static async Task<PortfolioDTO> mapToPortfolioDTO(Portfolio portfolio, StockAPIService stockApiService)
+    public static async Task<PortfolioDTO> mapToPortfolioDTO(Portfolio portfolio, IStockAPIService stockApiService)
     {
         decimal holdingValue = 0;
         foreach (var h in portfolio.holdings)

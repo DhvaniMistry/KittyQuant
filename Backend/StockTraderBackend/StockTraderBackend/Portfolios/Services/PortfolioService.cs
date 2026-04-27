@@ -4,7 +4,7 @@ using StockTraderBackend.Trades.DTO;
 
 namespace StockTraderBackend.Portfolios;
 
-public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIService stockApiService) : IPortfolioService
+public class PortfolioService(PortfolioRepository portfolioRepository, IStockAPIService stockApiService) : IPortfolioService
 {
     public async Task<ICollection<PortfolioDTO>> getAllPortfolios(CancellationToken ct = default)
     {

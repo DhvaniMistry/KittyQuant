@@ -7,7 +7,7 @@ using StockTraderBackend.Users;
 
 namespace StockTraderBackend.Trades;
 
-public class TradeService (TradeRepository tradeRepository, IPortfolioService portfolioService, StockAPIService stockAPIService)
+public class TradeService (TradeRepository tradeRepository, IPortfolioService portfolioService, IStockAPIService stockAPIService)
 {
 
     // One entry point for all trade requests, just a wrapper to split into more specific behavior
