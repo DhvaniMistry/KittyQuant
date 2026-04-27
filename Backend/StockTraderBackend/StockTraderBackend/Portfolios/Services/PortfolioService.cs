@@ -4,7 +4,7 @@ using StockTraderBackend.Trades.DTO;
 
 namespace StockTraderBackend.Portfolios;
 
-public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIService stockApiService)
+public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIService stockApiService) : IPortfolioService
 {
     public async Task<ICollection<PortfolioDTO>> getAllPortfolios(CancellationToken ct = default)
     {
@@ -119,7 +119,7 @@ public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIS
 
         await portfolioRepository.updatePortfolio(portfolio, ct);
     }
-    
+
     // Returns the raw entity, not a DTO, so TradeService can mutate it
     public async Task<Portfolio?> getPortfolioEntityById(Guid id, CancellationToken ct = default)
     {

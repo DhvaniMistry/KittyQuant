@@ -1,5 +1,9 @@
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using OpenAI.Chat;
+using StockTraderBackend.Chat.Tools;
+using StockTraderBackend.Portfolios;
+using StockTraderBackend.Users;
 
 namespace StockTraderBackend.Chat.AI;
 
@@ -8,11 +12,15 @@ public class AIClient : IAIClient
     private readonly ChatClient _client;
     private readonly AIOptions _options;
     private readonly ILogger<AIClient> _logger;
+    private readonly LlmToolDispatcher _toolDispatcher;
+    private readonly ChatService _chatService;
 
-    public AIClient(IOptions<AIOptions> options, ILogger<AIClient> logger)
+    public AIClient(IOptions<AIOptions> options,ILogger<AIClient> logger,LlmToolDispatcher toolDispatcher, ChatService chatService)
     {
         _options = options.Value;
         _logger = logger;
+        _toolDispatcher = toolDispatcher;
+        _chatService = chatService;
 
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
             throw new InvalidOperationException("AI ApiKey missing");
@@ -22,8 +30,17 @@ public class AIClient : IAIClient
             apiKey: _options.ApiKey
         );
     }
-
-    public async Task<string> SendMessageAsync(
+    private List<ChatTool> BuildTools()
+    {
+        return _toolDispatcher.Tools.Select(t =>
+            ChatTool.CreateFunctionTool(
+                functionName: t.Name,
+                functionDescription: t.Description,
+                functionParameters: BinaryData.FromObjectAsJson(t.JsonSchema)
+            )
+        ).ToList();
+    }
+    public async Task<string> SendMessageAsync(Guid userId,
         List<ChatMessage> history,
         string newMessage)
     {
@@ -61,10 +78,48 @@ public class AIClient : IAIClient
                 OpenAI.Chat.ChatMessage.CreateUserMessage(newMessage)
             );
 
-            var completion =
-                await _client.CompleteChatAsync(messages);
 
-            return completion.Value.Content[0].Text.Trim();
+            var options = new ChatCompletionOptions();
+
+            foreach (var tool in BuildTools())
+            {
+                options.Tools.Add(tool);
+            }
+            while (true)
+            {
+                var completion = await _client.CompleteChatAsync(messages, options);
+                var response = completion.Value;
+
+                if (response.FinishReason == ChatFinishReason.Stop)
+                {
+                    return response.Content[0].Text.Trim();
+                }
+
+                if (response.FinishReason == ChatFinishReason.ToolCalls)
+                {
+                    messages.Add(new AssistantChatMessage(response));
+
+                    foreach (var toolCall in response.ToolCalls)
+                    {
+                        _logger.LogInformation("Tool called: {ToolName}", toolCall.FunctionName);
+                        var result = await _toolDispatcher.ExecuteAsync(
+                        toolCall.FunctionName,
+                            userId,
+                            JsonDocument.Parse(toolCall.FunctionArguments.ToString()).RootElement,
+                            CancellationToken.None
+                        );
+
+                        messages.Add(new ToolChatMessage(
+                            toolCall.Id,
+                            BinaryData.FromObjectAsJson(result).ToString()
+                        ));
+                    }
+
+                    continue;
+                }
+
+                return "Sorry, I couldn't complete the request.";
+            }
         }
         catch (Exception ex)
         {

@@ -49,7 +49,7 @@ public class ChatService
 
         await _chatRepository.AddMessageToHistory(userMessage, chatId);
 
-        var aiResponse = await _aiClient.SendMessageAsync(history.Messages, message);
+        var aiResponse = await _aiClient.SendMessageAsync(userId, history.Messages, message);
 
         var assistantMessage = new ChatMessage
         {
