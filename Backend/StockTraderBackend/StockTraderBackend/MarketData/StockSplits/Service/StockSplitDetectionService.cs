@@ -109,6 +109,24 @@ namespace StockTraderBackend.MarketData.StockSplits.Service
 
             return newSplitCount;
         }
+        public async Task<IReadOnlyList<StockSplit>> GetRecentStoredSplitsAsync(
+            int lookbackDays = 30,
+            int limit = 50,
+            CancellationToken ct = default)
+        {
+            lookbackDays = Math.Clamp(lookbackDays, 1, 365);
+            limit = Math.Clamp(limit, 1, 100);
+
+            var to = DateOnly.FromDateTime(DateTime.UtcNow);
+            var from = to.AddDays(-lookbackDays);
+
+            return await _stockSplitsRepository.GetRecentSplitsAsync(
+                from,
+                to,
+                limit,
+                ct
+            );
+        }
 
         public async Task<IReadOnlyList<StockSplit>> GetSplitsForTickerAsync(
             string ticker,
