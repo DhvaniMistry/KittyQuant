@@ -20,13 +20,13 @@ namespace StockTraderBackend.News.Controllers;
 [Produces("application/json")]
 public class FavoriteArticleController : ControllerBase
 {
-    private readonly FavoriteArticleService _favoriteService;
+    private readonly IFavoriteArticleService _favoriteService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FavoriteArticleController"/>.
     /// </summary>
     /// <param name="favoriteService">Service used to manage favorited articles.</param>
-    public FavoriteArticleController(FavoriteArticleService favoriteService)
+    public FavoriteArticleController(IFavoriteArticleService favoriteService)
     {
         _favoriteService = favoriteService;
     }

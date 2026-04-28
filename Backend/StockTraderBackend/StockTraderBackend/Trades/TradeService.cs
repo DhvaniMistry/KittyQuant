@@ -7,20 +7,20 @@ using StockTraderBackend.Users;
 
 namespace StockTraderBackend.Trades;
 
-public class TradeService (TradeRepository tradeRepository, IPortfolioService portfolioService, IStockAPIService stockAPIService)
+public class TradeService(TradeRepository tradeRepository, IPortfolioService portfolioService, IStockAPIService stockAPIService) : ITradeService
 {
 
     // One entry point for all trade requests, just a wrapper to split into more specific behavior
     public async Task<PortfolioDTO> handleTrade(Guid portfolioId, TradeRequest tradeRequest)
     {
         var ticker = tradeRequest.ticker?.Trim().ToUpperInvariant();
-        if (tradeRequest == null) 
+        if (tradeRequest == null)
             throw new ArgumentNullException();
         if (string.IsNullOrWhiteSpace(ticker))
             throw new ArgumentException("Ticker is required.", nameof(tradeRequest));
         if (tradeRequest.quantity <= 0)
             throw new ArgumentException("Quantity must be > 0.", nameof(tradeRequest));
-        if (tradeRequest.tradeType == TradeType.BUY) 
+        if (tradeRequest.tradeType == TradeType.BUY)
             return await handleBuy(portfolioId, tradeRequest);
         if (tradeRequest.tradeType == TradeType.SELL)
             return await handleSell(portfolioId, tradeRequest);

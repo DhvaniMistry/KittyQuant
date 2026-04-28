@@ -68,14 +68,14 @@ builder.Services.AddScoped<TradeRepository>();
 
 builder.Services.AddScoped<IPortfolioService, PortfolioService>(); 
 builder.Services.AddScoped<IStockAPIService, StockAPIService>();
-builder.Services.AddScoped<TradeService>();
+builder.Services.AddScoped<ITradeService, TradeService>();
 builder.Services.AddScoped<UserService>();
 //news services
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<IArticleRepository, ArticleRepository>();
 builder.Services.AddScoped<IGNewsClient, GNewsClient>();
-builder.Services.AddScoped<NewsService>();
-builder.Services.AddScoped<FavoriteArticleService>();
+builder.Services.AddScoped<INewsService, NewsService>();
+builder.Services.AddScoped<IFavoriteArticleService, FavoriteArticleService>();
 //watchlist services
 builder.Services.AddScoped<WatchlistService>();
 builder.Services.AddScoped<WatchlistStockService>();
@@ -148,6 +148,8 @@ builder.Services.AddScoped<ILlmTool, GetUserPortfolioTool>();
 builder.Services.AddScoped<ILlmTool, GetRandomSymbolsTool>();
 builder.Services.AddScoped<ILlmTool, GetCurrentStockPriceTool>();
 builder.Services.AddScoped<ILlmTool, GetDailyPriceBarsTool>();
+builder.Services.AddScoped<ILlmTool, SearchArticlesTool>();
+builder.Services.AddScoped<ILlmTool, GetFavoriteArticlesTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 
