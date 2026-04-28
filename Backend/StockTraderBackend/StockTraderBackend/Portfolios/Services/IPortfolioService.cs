@@ -16,5 +16,6 @@ namespace StockTraderBackend.Portfolios
         Task tryHandleSell(Guid portfolioId, TradeRequest tradeRequest, decimal price, CancellationToken ct = default);
         Task updatePortfolio(Portfolio portfolio, CancellationToken ct = default);
         Task upsertHolding(Guid portfolioId, Holding holding, CancellationToken ct = default);
+        Task<bool> UserOwnsPortfolio(Guid userId, Guid portfolioId, CancellationToken ct = default);
     }
 }

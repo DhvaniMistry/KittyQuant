@@ -133,7 +133,7 @@ builder.Services.AddHostedService<StockSplitScanHostedService>();
 builder.Services.AddScoped<PortfolioSnapshotRepository>();
 builder.Services.AddScoped<PortfolioSnapshotRunner>();
 builder.Services.AddHostedService<PortfolioSnapshotService>();
-builder.Services.AddScoped<PortfolioSnapshotQueryService>();
+builder.Services.AddScoped<IPortfolioSnapshotQueryService, PortfolioSnapshotQueryService>();
 //Symbol Services
 builder.Services.AddScoped<ISymbolsRepository, SymbolsRepository>();
 builder.Services.AddScoped<ISymbolsService, SymbolsService>();
@@ -153,6 +153,7 @@ builder.Services.AddScoped<ILlmTool, SearchArticlesTool>();
 builder.Services.AddScoped<ILlmTool, GetFavoriteArticlesTool>();
 builder.Services.AddScoped<ILlmTool, GetUserWatchlistsTool>();
 builder.Services.AddScoped<ILlmTool, GetWatchlistStocksTool>();
+builder.Services.AddScoped<ILlmTool, GetPortfolioSnapshotsTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 

@@ -21,6 +21,13 @@ public class PortfolioService(PortfolioRepository portfolioRepository, IStockAPI
         return dtos;
     }
 
+    public async Task<bool> UserOwnsPortfolio(Guid userId, Guid portfolioId, CancellationToken ct = default)
+    {
+        var portfolio = await portfolioRepository.getPortfolioById(portfolioId, ct);
+        if (portfolio == null) throw new KeyNotFoundException($"Portfolio not found for portfolio id {portfolioId}");
+        return portfolio.userId == userId;
+    }
+
     public async Task<PortfolioDTO> getPortfolioById(Guid id, CancellationToken ct = default)
     {
         var p = await portfolioRepository.getPortfolioById(id, ct);
