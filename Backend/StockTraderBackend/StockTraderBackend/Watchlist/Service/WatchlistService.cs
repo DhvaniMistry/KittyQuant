@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using StockTraderBackend.Data;
 using StockTraderBackend.Watchlist;
 
-public class WatchlistService
+public class WatchlistService : IWatchlistService
 {
     private readonly AppDbContext _db;
 

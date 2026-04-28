@@ -27,6 +27,7 @@ using StockTraderBackend.PortfolioValueTracking;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
+using StockTraderBackend.Watchlist;
 using StockTraderBackend.Watchlist.Service;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -77,8 +78,8 @@ builder.Services.AddScoped<IGNewsClient, GNewsClient>();
 builder.Services.AddScoped<INewsService, NewsService>();
 builder.Services.AddScoped<IFavoriteArticleService, FavoriteArticleService>();
 //watchlist services
-builder.Services.AddScoped<WatchlistService>();
-builder.Services.AddScoped<WatchlistStockService>();
+builder.Services.AddScoped<IWatchlistService, WatchlistService>();
+builder.Services.AddScoped<IWatchlistStockService, WatchlistStockService>();
 
 // Chat History and AI Client
 builder.Services.AddScoped<ChatRepository>();
@@ -150,6 +151,8 @@ builder.Services.AddScoped<ILlmTool, GetCurrentStockPriceTool>();
 builder.Services.AddScoped<ILlmTool, GetDailyPriceBarsTool>();
 builder.Services.AddScoped<ILlmTool, SearchArticlesTool>();
 builder.Services.AddScoped<ILlmTool, GetFavoriteArticlesTool>();
+builder.Services.AddScoped<ILlmTool, GetUserWatchlistsTool>();
+builder.Services.AddScoped<ILlmTool, GetWatchlistStocksTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 
