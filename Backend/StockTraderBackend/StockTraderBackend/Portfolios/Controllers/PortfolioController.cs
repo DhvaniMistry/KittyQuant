@@ -12,7 +12,7 @@ namespace StockTraderBackend.Portfolios;
 [ApiController]
 [Route("portfolio")]
 [Produces("application/json")]
-public class PortfolioController(PortfolioService portfolioService) : ControllerBase
+public class PortfolioController(IPortfolioService portfolioService) : ControllerBase
 {
     /// <summary>
     /// Get all portfolios.

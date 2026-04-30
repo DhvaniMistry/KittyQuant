@@ -20,14 +20,14 @@ namespace StockTraderBackend.Users.Controllers;
 [Produces("application/json")]
 public class AuthController : ControllerBase
 {
-    private readonly PortfolioService _portfolioService;
+    private readonly IPortfolioService _portfolioService;
     private readonly UserService _userService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthController"/>.
     /// </summary>
     /// <param name="userRepository">Repository used for user storage and lookup.</param>
-    public AuthController(PortfolioService portfolioService, UserService userService)
+    public AuthController(IPortfolioService portfolioService, UserService userService)
     {
         _portfolioService = portfolioService;
         _userService = userService;
