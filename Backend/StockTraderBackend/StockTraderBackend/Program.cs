@@ -30,7 +30,9 @@ using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 using StockTraderBackend.Watchlist;
+using StockTraderBackend.Watchlist.Repository;
 using StockTraderBackend.Watchlist.Service;
+using StockTraderBackend.Watchlists.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -82,7 +84,8 @@ builder.Services.AddScoped<IFavoriteArticleService, FavoriteArticleService>();
 //watchlist services
 builder.Services.AddScoped<IWatchlistService, WatchlistService>();
 builder.Services.AddScoped<IWatchlistStockService, WatchlistStockService>();
-
+builder.Services.AddScoped<IWatchlistRepository, WatchlistRepository>();
+builder.Services.AddScoped<IWatchlistWithPricesService, WatchlistWithPricesService>();
 // Chat History and AI Client
 builder.Services.AddScoped<ChatRepository>();
 builder.Services.AddScoped<ChatService>();

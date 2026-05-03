@@ -1,56 +1,74 @@
-using Microsoft.EntityFrameworkCore;
-using StockTraderBackend.Data;
 using StockTraderBackend.Watchlist;
+using StockTraderBackend.Watchlist.Repository;
 
 public class WatchlistService : IWatchlistService
 {
-    private readonly AppDbContext _db;
+    private readonly IWatchlistRepository _watchlistRepository;
 
-    public WatchlistService(AppDbContext db)
+    public WatchlistService(IWatchlistRepository watchlistRepository)
     {
-        _db = db;
+        _watchlistRepository = watchlistRepository;
     }
 
-    public async Task<List<Watchlist>> GetUserWatchlists(Guid userId)
+    public async Task<List<Watchlist>> GetUserWatchlists(
+        Guid userId,
+        CancellationToken ct = default)
     {
-        return await _db.Watchlists
-            .Where(w => w.UserId == userId)
-            .Include(w => w.Stocks)
-            .ThenInclude(ws => ws.Symbol)
-            .OrderBy(w => w.CreatedAt)
-            .ToListAsync();
+        return await _watchlistRepository.GetUserWatchlistsAsync(userId, ct);
     }
 
-    public async Task<Watchlist?> GetWatchlistById(Guid watchlistId)
+    public async Task<Watchlist?> GetWatchlistById(
+        Guid watchlistId,
+        CancellationToken ct = default)
     {
-        return await _db.Watchlists
-            .Include(w => w.Stocks)
-            .ThenInclude(ws => ws.Symbol)
-            .FirstOrDefaultAsync(w => w.Id == watchlistId);
+        return await _watchlistRepository.GetWatchlistByIdAsync(watchlistId, ct);
     }
 
-    public async Task<Watchlist> CreateWatchlist(Guid userId, string name)
+    public async Task<bool> UserOwnsWatchlist(
+        Guid userId,
+        Guid watchlistId,
+        CancellationToken ct = default)
+    {
+        return await _watchlistRepository.UserOwnsWatchlistAsync(
+            userId,
+            watchlistId,
+            ct);
+    }
+
+    public async Task<Watchlist> CreateWatchlist(
+        Guid userId,
+        string name,
+        CancellationToken ct = default)
     {
         var watchlist = new Watchlist
         {
+            Id = Guid.NewGuid(),
             UserId = userId,
-            Name = name,
+            Name = string.IsNullOrWhiteSpace(name) ? "Default" : name,
             CreatedAt = DateTime.UtcNow,
             Stocks = new List<WatchlistStock>()
         };
 
-        _db.Watchlists.Add(watchlist);
-        await _db.SaveChangesAsync();
+        await _watchlistRepository.AddAsync(watchlist, ct);
+        await _watchlistRepository.SaveChangesAsync(ct);
+
         return watchlist;
     }
 
-    public async Task DeleteWatchlist(Guid watchlistId)
+    public async Task DeleteWatchlist(
+        Guid watchlistId,
+        CancellationToken ct = default)
     {
-        var watchlist = await _db.Watchlists.FindAsync(watchlistId);
-        if (watchlist == null)
-            throw new Exception("Watchlist not found");
+        var watchlist = await _watchlistRepository.GetWatchlistByIdAsync(
+            watchlistId,
+            ct);
 
-        _db.Watchlists.Remove(watchlist);
-        await _db.SaveChangesAsync();
+        if (watchlist == null)
+        {
+            throw new Exception("Watchlist not found");
+        }
+
+        await _watchlistRepository.DeleteAsync(watchlist, ct);
+        await _watchlistRepository.SaveChangesAsync(ct);
     }
 }
