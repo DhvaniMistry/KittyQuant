@@ -10,6 +10,8 @@
   <component name="ChangeListManager">
     <list default="true" id="58ea00e5-2d64-41d2-9550-566043a76f43" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/.idea.StockTraderBackend.dir/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/.idea.StockTraderBackend.dir/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Trades/TradeController.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Trades/TradeController.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/appsettings.json" beforeDir="false" afterPath="$PROJECT_DIR$/appsettings.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -48,7 +50,7 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager": "true",
     "RunOnceActivity.git.unshallow": "true",
-    "git-widget-placeholder": "39-bug-fix",
+    "git-widget-placeholder": "small-bug-fix",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
