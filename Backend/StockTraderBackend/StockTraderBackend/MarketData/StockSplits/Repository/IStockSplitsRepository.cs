@@ -28,5 +28,6 @@ namespace StockTraderBackend.MarketData.StockSplits.Repository
         void Remove(StockSplit split);
 
         Task SaveChangesAsync(CancellationToken ct = default);
+        Task<IReadOnlyList<StockSplit>> GetRecentSplitsAsync(DateOnly from, DateOnly to, int limit = 50, CancellationToken ct = default);
     }
 }

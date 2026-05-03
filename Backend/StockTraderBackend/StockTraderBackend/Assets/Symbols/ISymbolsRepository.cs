@@ -1,4 +1,6 @@
-﻿namespace StockTraderBackend.Assets.Symbols
+﻿using StockTraderBackend.Assets.Symbols.DTOs;
+
+namespace StockTraderBackend.Assets.Symbols
 {
     public interface ISymbolsRepository
     {
@@ -17,6 +19,7 @@
         Task<List<SymbolRow>> GetActiveSymbolsByTickersAsync(IEnumerable<string> tickers,CancellationToken ct = default);
         Task MarkSplitScanUtcAsync(int symbolId,CancellationToken ct = default);
         Task MarkSplitDetectedAsync(int symbolId,CancellationToken ct = default);
+        Task<List<SymbolResponseDto>> GetRandomSubsetOfSymbols(int count, CancellationToken ct = default);
     }
 
     public sealed record SymbolRow(int Id, string Ticker);

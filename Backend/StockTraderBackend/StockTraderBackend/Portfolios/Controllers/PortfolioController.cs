@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using StockTraderBackend.Portfolios.DTOs;
 
 namespace StockTraderBackend.Portfolios;
 

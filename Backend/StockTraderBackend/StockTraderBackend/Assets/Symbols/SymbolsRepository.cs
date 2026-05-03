@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using StockTraderBackend.Assets.Symbols.DTOs;
 using StockTraderBackend.Data;
 
 namespace StockTraderBackend.Assets.Symbols
@@ -203,6 +204,27 @@ namespace StockTraderBackend.Assets.Symbols
 
             symbol.LastSplitDetectedUtc = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
+        }
+        public async Task<List<SymbolResponseDto>> GetRandomSubsetOfSymbols(int count,CancellationToken ct = default)
+        {
+            count = Math.Clamp(count, 1, 100);
+
+            return await _db.Symbols
+                .AsNoTracking()
+                .Where(s => s.IsActive)
+                .OrderBy(s => Guid.NewGuid())
+                .Take(count)
+                .Select(s => new SymbolResponseDto
+                {
+                    Id = s.Id,
+                    Ticker = s.Ticker,
+                    Name = s.Name,
+                    Exchange = s.Exchange,
+                    AssetType = s.AssetType,
+                    IsActive = s.IsActive,
+                    CreatedAt = s.CreatedAt
+                })
+                .ToListAsync(ct);
         }
     }
 }

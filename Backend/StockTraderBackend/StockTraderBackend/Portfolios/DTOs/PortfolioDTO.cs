@@ -3,7 +3,7 @@ using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
 using StockTraderBackend.Users;
 
-namespace StockTraderBackend.Portfolios;
+namespace StockTraderBackend.Portfolios.DTOs;
 
 public class PortfolioDTO
 {
@@ -13,8 +13,8 @@ public class PortfolioDTO
     public List<Trade> trades { get; set; }
     public List<Holding> holdings { get; set; }
     public decimal holdingValue { get; set; }
-    
-    public static async Task<PortfolioDTO> mapToPortfolioDTO(Portfolio portfolio, StockAPIService stockApiService)
+
+    public static async Task<PortfolioDTO> mapToPortfolioDTO(Portfolio portfolio, IStockAPIService stockApiService)
     {
         decimal holdingValue = 0;
         foreach (var h in portfolio.holdings)
@@ -33,5 +33,5 @@ public class PortfolioDTO
             holdingValue = Math.Round(holdingValue, 2)
         };
     }
-    
+
 }

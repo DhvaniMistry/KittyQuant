@@ -22,7 +22,7 @@ namespace StockTraderBackend.PortfolioValueTracking
     public class PortfolioSnapshotController : ControllerBase
     {
         private readonly PortfolioSnapshotRunner _portfolioSnapshotRunner;
-        private readonly PortfolioSnapshotQueryService _portfolioSnapshotQueryService;
+        private readonly IPortfolioSnapshotQueryService _portfolioSnapshotQueryService;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PortfolioSnapshotController"/>.
@@ -30,7 +30,7 @@ namespace StockTraderBackend.PortfolioValueTracking
         /// <param name="portfolioSnapshotRunner">
         /// Service used to execute portfolio value snapshots for all portfolios.
         /// </param>
-        public PortfolioSnapshotController(PortfolioSnapshotRunner portfolioSnapshotRunner,  PortfolioSnapshotQueryService portfolioSnapshotQueryService)
+        public PortfolioSnapshotController(PortfolioSnapshotRunner portfolioSnapshotRunner,  IPortfolioSnapshotQueryService portfolioSnapshotQueryService)
         {
             _portfolioSnapshotRunner = portfolioSnapshotRunner;
             _portfolioSnapshotQueryService = portfolioSnapshotQueryService;

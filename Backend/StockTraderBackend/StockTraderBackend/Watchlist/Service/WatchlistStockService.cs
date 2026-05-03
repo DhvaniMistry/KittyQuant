@@ -5,7 +5,7 @@ using StockTraderBackend.Assets.Symbols.Model;
 
 namespace StockTraderBackend.Watchlist.Service;
 
-public class WatchlistStockService
+public class WatchlistStockService : IWatchlistStockService
 {
     private readonly AppDbContext _db;
 
@@ -13,12 +13,12 @@ public class WatchlistStockService
     {
         _db = db;
     }
-    
+
     public async Task<WatchlistStock?> GetWatchlistStock(Guid watchlistId, int symbolId)
     {
         return await _db.WatchlistStocks.FindAsync(watchlistId, symbolId);
     }
-    
+
     public async Task<List<WatchlistStock>> GetWatchlistStocks(Guid watchlistId)
     {
         return await _db.WatchlistStocks
