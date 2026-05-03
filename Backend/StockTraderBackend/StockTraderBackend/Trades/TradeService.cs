@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using StockTraderBackend.Holdings;
 using StockTraderBackend.Portfolios;
+using StockTraderBackend.Portfolios.DTOs;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades.DTO;
 using StockTraderBackend.Users;

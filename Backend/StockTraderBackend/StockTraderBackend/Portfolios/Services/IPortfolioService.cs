@@ -1,4 +1,5 @@
 ﻿using StockTraderBackend.Holdings;
+using StockTraderBackend.Portfolios.DTOs;
 using StockTraderBackend.Trades.DTO;
 
 namespace StockTraderBackend.Portfolios

@@ -23,6 +23,8 @@ using StockTraderBackend.News.Clients;
 using StockTraderBackend.News.Repositories;
 using StockTraderBackend.News.Services;
 using StockTraderBackend.Portfolios;
+using StockTraderBackend.Portfolios.Performance;
+using StockTraderBackend.Portfolios.Services;
 using StockTraderBackend.PortfolioValueTracking;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades;
@@ -134,6 +136,7 @@ builder.Services.AddScoped<PortfolioSnapshotRepository>();
 builder.Services.AddScoped<PortfolioSnapshotRunner>();
 builder.Services.AddHostedService<PortfolioSnapshotService>();
 builder.Services.AddScoped<IPortfolioSnapshotQueryService, PortfolioSnapshotQueryService>();
+builder.Services.AddScoped<IPortfolioPerformanceService, PortfolioPerformanceService>();
 //Symbol Services
 builder.Services.AddScoped<ISymbolsRepository, SymbolsRepository>();
 builder.Services.AddScoped<ISymbolsService, SymbolsService>();
