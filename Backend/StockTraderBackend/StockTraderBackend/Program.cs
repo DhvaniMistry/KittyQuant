@@ -158,6 +158,7 @@ builder.Services.AddScoped<ILlmTool, GetUserWatchlistsTool>();
 builder.Services.AddScoped<ILlmTool, GetWatchlistStocksTool>();
 builder.Services.AddScoped<ILlmTool, GetPortfolioSnapshotsTool>();
 builder.Services.AddScoped<ILlmTool, GetStockSplitsTool>();
+builder.Services.AddScoped<ILlmTool, GetPortfolioPerformanceSummaryTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 
