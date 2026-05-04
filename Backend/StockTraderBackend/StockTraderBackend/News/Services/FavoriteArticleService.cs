@@ -5,7 +5,7 @@ using StockTraderBackend.News.Models;
 
 namespace StockTraderBackend.News.Services;
 
-public class FavoriteArticleService
+public class FavoriteArticleService : IFavoriteArticleService
 {
     private readonly AppDbContext _db;
 

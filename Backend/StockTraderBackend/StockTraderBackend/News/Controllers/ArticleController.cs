@@ -21,8 +21,8 @@ namespace StockTraderBackend.News.Controllers;
 [Produces("application/json")]
 public class ArticlesController : ControllerBase
 {
-    private readonly NewsService _newsService;
-    private readonly FavoriteArticleService _favoriteArticleService;
+    private readonly INewsService _newsService;
+    private readonly IFavoriteArticleService _favoriteArticleService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArticlesController"/>.
@@ -30,8 +30,8 @@ public class ArticlesController : ControllerBase
     /// <param name="newsService">Service used to fetch article data from the external news provider.</param>
     /// <param name="favoriteArticleService">Service used for user article favorite operations.</param>
     public ArticlesController(
-        NewsService newsService,
-        FavoriteArticleService favoriteArticleService)
+        INewsService newsService,
+        IFavoriteArticleService favoriteArticleService)
     {
         _newsService = newsService;
         _favoriteArticleService = favoriteArticleService;

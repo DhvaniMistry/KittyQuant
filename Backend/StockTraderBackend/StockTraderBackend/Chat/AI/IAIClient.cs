@@ -2,5 +2,5 @@ namespace StockTraderBackend.Chat.AI;
 
 public interface IAIClient
 {
-    Task<string> SendMessageAsync(List<ChatMessage> history, string newMessage);
+    Task<string> SendMessageAsync(Guid userId, List<ChatMessage> history, string newMessage);
 }

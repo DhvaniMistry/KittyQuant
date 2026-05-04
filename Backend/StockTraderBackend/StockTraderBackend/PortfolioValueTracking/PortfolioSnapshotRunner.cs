@@ -8,10 +8,10 @@ public class PortfolioSnapshotRunner
     private readonly ILogger<PortfolioSnapshotRunner> _logger;
     private readonly PortfolioSnapshotRepository _portfolioSnapshotRepository;
     private readonly PortfolioRepository _portfolioRepository;
-    private readonly StockAPIService _stockAPIService;
+    private readonly IStockAPIService _stockAPIService;
 
     public PortfolioSnapshotRunner(ILogger<PortfolioSnapshotRunner> logger,
-        PortfolioSnapshotRepository portfolioSnapshotRepository, PortfolioRepository portfolioRepository, StockAPIService stockAPIService)
+        PortfolioSnapshotRepository portfolioSnapshotRepository, PortfolioRepository portfolioRepository, IStockAPIService stockAPIService)
     {
         _logger = logger;
         _portfolioSnapshotRepository = portfolioSnapshotRepository;

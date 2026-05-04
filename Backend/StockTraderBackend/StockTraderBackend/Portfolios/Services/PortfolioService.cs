@@ -1,10 +1,11 @@
 using StockTraderBackend.Holdings;
+using StockTraderBackend.Portfolios.DTOs;
 using StockTraderBackend.StockAPI;
 using StockTraderBackend.Trades.DTO;
 
 namespace StockTraderBackend.Portfolios;
 
-public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIService stockApiService)
+public class PortfolioService(PortfolioRepository portfolioRepository, IStockAPIService stockApiService) : IPortfolioService
 {
     public async Task<ICollection<PortfolioDTO>> getAllPortfolios(CancellationToken ct = default)
     {
@@ -19,6 +20,13 @@ public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIS
         }
 
         return dtos;
+    }
+
+    public async Task<bool> UserOwnsPortfolio(Guid userId, Guid portfolioId, CancellationToken ct = default)
+    {
+        var portfolio = await portfolioRepository.getPortfolioById(portfolioId, ct);
+        if (portfolio == null) throw new KeyNotFoundException($"Portfolio not found for portfolio id {portfolioId}");
+        return portfolio.userId == userId;
     }
 
     public async Task<PortfolioDTO> getPortfolioById(Guid id, CancellationToken ct = default)
@@ -119,7 +127,7 @@ public class PortfolioService(PortfolioRepository portfolioRepository, StockAPIS
 
         await portfolioRepository.updatePortfolio(portfolio, ct);
     }
-    
+
     // Returns the raw entity, not a DTO, so TradeService can mutate it
     public async Task<Portfolio?> getPortfolioEntityById(Guid id, CancellationToken ct = default)
     {

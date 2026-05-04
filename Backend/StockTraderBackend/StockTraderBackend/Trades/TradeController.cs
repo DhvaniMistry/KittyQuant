@@ -13,7 +13,7 @@ namespace StockTraderBackend.Trades;
 [ApiController]
 [Route("trade")]
 [Produces("application/json")]
-public class TradeController(TradeService tradeService) : ControllerBase 
+public class TradeController(ITradeService tradeService) : ControllerBase 
 {
 
     /// <summary>

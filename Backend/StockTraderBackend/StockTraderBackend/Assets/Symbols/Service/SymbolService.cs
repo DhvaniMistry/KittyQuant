@@ -44,7 +44,10 @@ public sealed class SymbolsService : ISymbolsService
     {
         return _repository.GetAllCompanyNamesAsync(ct);
     }
-
+    public async Task<List<SymbolResponseDto>> GetRandomSubsetOfSymbols(int count,CancellationToken ct = default)
+    {
+        return await _repository.GetRandomSubsetOfSymbols(count, ct);
+    }
     private static SymbolResponseDto MapToDto(SymbolDetailsRow row)
     {
         return new SymbolResponseDto

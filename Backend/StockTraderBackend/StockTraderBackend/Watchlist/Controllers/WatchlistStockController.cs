@@ -20,13 +20,13 @@ namespace StockTraderBackend.Watchlist.Controllers;
 [Produces("application/json")]
 public class WatchlistStockController : ControllerBase
 {
-    private readonly WatchlistStockService _stockService;
+    private readonly IWatchlistStockService _stockService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WatchlistStockController"/>.
     /// </summary>
     /// <param name="stockService">Service used to manage watchlist stock operations.</param>
-    public WatchlistStockController(WatchlistStockService stockService)
+    public WatchlistStockController(IWatchlistStockService stockService)
     {
         _stockService = stockService;
     }

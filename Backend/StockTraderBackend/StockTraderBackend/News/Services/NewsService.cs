@@ -5,7 +5,7 @@ using StockTraderBackend.News.Repositories;
 
 namespace StockTraderBackend.News.Services;
 
-public class NewsService
+public class NewsService : INewsService
 {
     private readonly IArticleRepository _articleRepository;
     private readonly IGNewsClient _gnewsClient;

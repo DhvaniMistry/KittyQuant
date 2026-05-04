@@ -4,7 +4,7 @@ using StockTraderBackend.Portfolios;
 
 namespace StockTraderBackend.PortfolioValueTracking;
 
-public sealed class PortfolioSnapshotQueryService
+public sealed class PortfolioSnapshotQueryService : IPortfolioSnapshotQueryService
 {
     private readonly PortfolioSnapshotRepository _portfolioSnapshotRepository;
     private readonly PortfolioRepository _portfolioRepository;

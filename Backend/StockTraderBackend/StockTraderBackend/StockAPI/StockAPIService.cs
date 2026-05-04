@@ -1,7 +1,7 @@
 namespace StockTraderBackend.StockAPI;
 
 using StockTraderBackend.Assets.PriceBar;
-public class StockAPIService
+public class StockAPIService : IStockAPIService
 {
     private readonly IPriceBarsRepository _priceBars;
 

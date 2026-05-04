@@ -21,6 +21,23 @@ namespace StockTraderBackend.MarketData.StockSplits.Repository
                 .AsNoTracking()
                 .AnyAsync(x => x.MassiveSplitId == massiveSplitId, ct);
         }
+        public async Task<IReadOnlyList<StockSplit>> GetRecentSplitsAsync(
+            DateOnly from,
+            DateOnly to,
+            int limit = 50,
+            CancellationToken ct = default)
+        {
+            limit = Math.Clamp(limit, 1, 100);
+
+            return await _db.StockSplits
+                .AsNoTracking()
+                .Include(s => s.Symbol)
+                .Where(s => s.EffectiveDate >= from && s.EffectiveDate <= to)
+                .OrderByDescending(s => s.EffectiveDate)
+                .ThenBy(s => s.Symbol.Ticker)
+                .Take(limit)
+                .ToListAsync(ct);
+        }
 
         public async Task<bool> ExistsBySymbolAndDateAsync(
             int symbolId,
