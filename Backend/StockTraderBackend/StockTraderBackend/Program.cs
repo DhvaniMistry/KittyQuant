@@ -41,6 +41,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
+// For ML prediction
+builder.Services.AddScoped<IMLPredictionService, MLPredictionService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>

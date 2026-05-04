@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import BuySell from "./pages/BuySell";
+import MLModel from "./pages/MLModel";
 import Settings from "./pages/Settings";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./components/DashboardNavbar";
@@ -35,6 +36,7 @@ export default function App() {
         >
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/buysell" element={<ProtectedRoute><BuySell /></ProtectedRoute>} />
+        <Route path="/mlmodel" element={<ProtectedRoute><MLModel /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
         <Route path="/stockNews" element={<ProtectedRoute><StockNews /></ProtectedRoute>} />
         <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />

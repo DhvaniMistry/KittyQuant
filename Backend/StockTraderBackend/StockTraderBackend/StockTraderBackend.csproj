@@ -25,4 +25,10 @@
       <Folder Include="News\Controllers\" />
     </ItemGroup>
 
+    <ItemGroup>
+     <Content Include="ML\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+     </Content>
+   </ItemGroup>
+
 </Project>

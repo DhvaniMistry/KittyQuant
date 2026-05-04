@@ -210,6 +210,13 @@ export default function DashboardLayout({ logout, identifier }) {
           </div>
 
           <div
+            className={`sideItem ${isActive("/mlmodel") ? "active" : ""}`}
+            onClick={() => handleNav("/mlmodel")}
+          >
+            Machine Learning
+          </div>
+
+          <div
             className={`sideItem ${isActive("/stocknews") ? "active" : ""}`}
             onClick={() => handleNav("/stocknews")}
           >
