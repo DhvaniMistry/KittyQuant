@@ -11,6 +11,7 @@ using StockTraderBackend.Chat.LLMTools;
 using StockTraderBackend.Chat.Tools;
 using StockTraderBackend.Chat.Tools.Level_1;
 using StockTraderBackend.Chat.Tools.Level_2;
+using StockTraderBackend.Chat.Tools.Level_3;
 using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Backfill;
 using StockTraderBackend.MarketData.Calendar;
@@ -168,6 +169,7 @@ builder.Services.AddScoped<ILlmTool, GetPortfolioPerformanceSummaryTool>();
 builder.Services.AddScoped<ILlmTool, GetWatchlistWithPricesTool>();
 builder.Services.AddScoped<ILlmTool, GetPricesForTickersTool>();
 builder.Services.AddScoped<ILlmTool, EstimateTradeTool>();
+builder.Services.AddScoped<ILlmTool, ExecuteTradeTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 

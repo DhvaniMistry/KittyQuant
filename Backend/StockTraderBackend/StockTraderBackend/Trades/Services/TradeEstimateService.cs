@@ -87,7 +87,10 @@ namespace StockTraderBackend.Trades.Services
                 CanExecute = canExecute,
                 BlockingReason = blockingReason,
 
-                RequiredConfirmation = $"confirm {action.ToString().ToLowerInvariant()} {quantity:g} {ticker}"
+                RequiredConfirmation = TradeConfirmationHelper.BuildRequiredConfirmation(
+                    action,
+                    quantity,
+                    ticker)
             };
         }
     }
