@@ -1,0 +1,6 @@
+# ML prediction dependencies for StockTrader backend
+# Install with: pip install -r requirements-ml.txt
+xgboost>=2.0.0
+scikit-learn>=1.4.0
+pandas>=2.1.0
+numpy>=1.26.0

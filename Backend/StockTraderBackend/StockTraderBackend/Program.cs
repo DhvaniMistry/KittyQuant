@@ -33,6 +33,7 @@ using StockTraderBackend.Watchlist;
 using StockTraderBackend.Watchlist.Repository;
 using StockTraderBackend.Watchlist.Service;
 using StockTraderBackend.Watchlists.Service;
+using StockTraderBackend.ML.Services; 
 
 var builder = WebApplication.CreateBuilder(args);
 
