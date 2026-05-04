@@ -1,7 +1,7 @@
 using StockTraderBackend.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace StockTraderBackend.Trades;
+namespace StockTraderBackend.Trades.Repositories;
 
 public class TradeRepository
 {

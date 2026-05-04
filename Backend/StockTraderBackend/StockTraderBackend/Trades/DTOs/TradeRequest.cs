@@ -1,4 +1,4 @@
-namespace StockTraderBackend.Trades.DTO;
+namespace StockTraderBackend.Trades.DTOs;
 
 public class TradeRequest
 {

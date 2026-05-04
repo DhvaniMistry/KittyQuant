@@ -3,10 +3,11 @@ using StockTraderBackend.Holdings;
 using StockTraderBackend.Portfolios;
 using StockTraderBackend.Portfolios.DTOs;
 using StockTraderBackend.StockAPI;
-using StockTraderBackend.Trades.DTO;
+using StockTraderBackend.Trades.DTOs;
+using StockTraderBackend.Trades.Repositories;
 using StockTraderBackend.Users;
 
-namespace StockTraderBackend.Trades;
+namespace StockTraderBackend.Trades.Services;
 
 public class TradeService(TradeRepository tradeRepository, IPortfolioService portfolioService, IStockAPIService stockAPIService) : ITradeService
 {
@@ -50,7 +51,7 @@ public class TradeService(TradeRepository tradeRepository, IPortfolioService por
         if (existing != null)
         {
             existing.avgBuyPrice =
-                ((existing.quantity * existing.avgBuyPrice) + (tradeRequest.quantity * price))
+                (existing.quantity * existing.avgBuyPrice + tradeRequest.quantity * price)
                 / (existing.quantity + tradeRequest.quantity);
             existing.quantity += tradeRequest.quantity;
         }

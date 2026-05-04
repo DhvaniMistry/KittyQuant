@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using StockTraderBackend.Trades.DTO;
+using StockTraderBackend.Trades.DTOs;
+using StockTraderBackend.Trades.Services;
 
-namespace StockTraderBackend.Trades;
+namespace StockTraderBackend.Trades.Controllers;
 
 /// <summary>
 /// Endpoints for executing virtual trades on a portfolio.
@@ -13,7 +14,7 @@ namespace StockTraderBackend.Trades;
 [ApiController]
 [Route("trade")]
 [Produces("application/json")]
-public class TradeController(ITradeService tradeService) : ControllerBase 
+public class TradeController(ITradeService tradeService) : ControllerBase
 {
 
     /// <summary>
