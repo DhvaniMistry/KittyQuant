@@ -1,7 +1,7 @@
 ﻿using StockTraderBackend.Portfolios.DTOs;
-using StockTraderBackend.Trades.DTO;
+using StockTraderBackend.Trades.DTOs;
 
-namespace StockTraderBackend.Trades
+namespace StockTraderBackend.Trades.Services
 {
     public interface ITradeService
     {

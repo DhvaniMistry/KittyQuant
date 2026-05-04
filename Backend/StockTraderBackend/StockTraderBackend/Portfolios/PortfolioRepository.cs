@@ -40,6 +40,15 @@ public class PortfolioRepository
             .Include(p => p.trades)
             .ToListAsync(ct);
     }
+    public async Task<Portfolio?> getPortfolioEntityByUserId(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        return await _db.Portfolios
+            .Include(p => p.holdings)
+            .Include(p => p.trades)
+            .FirstOrDefaultAsync(p => p.userId == userId, ct);
+    }
 
     // Option A (recommended): update by attaching + marking modified
     public async Task updatePortfolio(Portfolio portfolio, CancellationToken ct = default)

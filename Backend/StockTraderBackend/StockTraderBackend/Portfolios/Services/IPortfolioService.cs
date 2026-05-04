@@ -1,6 +1,6 @@
 ﻿using StockTraderBackend.Holdings;
 using StockTraderBackend.Portfolios.DTOs;
-using StockTraderBackend.Trades.DTO;
+using StockTraderBackend.Trades.DTOs;
 
 namespace StockTraderBackend.Portfolios
 {
@@ -14,6 +14,7 @@ namespace StockTraderBackend.Portfolios
         Task<PortfolioDTO> getPortfolioById(Guid id, CancellationToken ct = default);
         Task<PortfolioDTO> getPortfolioByUserId(Guid userId, CancellationToken ct = default);
         Task<Portfolio?> getPortfolioEntityById(Guid id, CancellationToken ct = default);
+        Task<Portfolio?> getPortfolioEntityByUserId(Guid userId, CancellationToken ct = default);
         Task tryHandleSell(Guid portfolioId, TradeRequest tradeRequest, decimal price, CancellationToken ct = default);
         Task updatePortfolio(Portfolio portfolio, CancellationToken ct = default);
         Task upsertHolding(Guid portfolioId, Holding holding, CancellationToken ct = default);

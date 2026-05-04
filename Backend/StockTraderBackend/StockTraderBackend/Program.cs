@@ -10,6 +10,7 @@ using StockTraderBackend.Chat.AI;
 using StockTraderBackend.Chat.LLMTools;
 using StockTraderBackend.Chat.Tools;
 using StockTraderBackend.Chat.Tools.Level_1;
+using StockTraderBackend.Chat.Tools.Level_2;
 using StockTraderBackend.Data;
 using StockTraderBackend.MarketData.Backfill;
 using StockTraderBackend.MarketData.Calendar;
@@ -27,9 +28,9 @@ using StockTraderBackend.Portfolios.Performance;
 using StockTraderBackend.Portfolios.Services;
 using StockTraderBackend.PortfolioValueTracking;
 using StockTraderBackend.StockAPI;
-using StockTraderBackend.Trades;
+using StockTraderBackend.Trades.Repositories;
+using StockTraderBackend.Trades.Services;
 using StockTraderBackend.Users;
-using StockTraderBackend.Watchlist;
 using StockTraderBackend.Watchlist.Repository;
 using StockTraderBackend.Watchlist.Service;
 using StockTraderBackend.Watchlists.Service;
@@ -73,7 +74,9 @@ builder.Services.AddScoped<TradeRepository>();
 
 builder.Services.AddScoped<IPortfolioService, PortfolioService>(); 
 builder.Services.AddScoped<IStockAPIService, StockAPIService>();
+//trade services
 builder.Services.AddScoped<ITradeService, TradeService>();
+builder.Services.AddScoped<ITradeEstimateService, TradeEstimateService>();
 builder.Services.AddScoped<UserService>();
 //news services
 builder.Services.AddHttpClient();
@@ -163,6 +166,8 @@ builder.Services.AddScoped<ILlmTool, GetPortfolioSnapshotsTool>();
 builder.Services.AddScoped<ILlmTool, GetStockSplitsTool>();
 builder.Services.AddScoped<ILlmTool, GetPortfolioPerformanceSummaryTool>();
 builder.Services.AddScoped<ILlmTool, GetWatchlistWithPricesTool>();
+builder.Services.AddScoped<ILlmTool, GetPricesForTickersTool>();
+builder.Services.AddScoped<ILlmTool, EstimateTradeTool>();
 builder.Services.AddScoped<LlmToolDispatcher>();
 var app = builder.Build();
 

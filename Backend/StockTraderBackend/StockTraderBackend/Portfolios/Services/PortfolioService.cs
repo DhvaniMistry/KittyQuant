@@ -1,7 +1,7 @@
 using StockTraderBackend.Holdings;
 using StockTraderBackend.Portfolios.DTOs;
 using StockTraderBackend.StockAPI;
-using StockTraderBackend.Trades.DTO;
+using StockTraderBackend.Trades.DTOs;
 
 namespace StockTraderBackend.Portfolios;
 
@@ -25,7 +25,12 @@ public class PortfolioService(PortfolioRepository portfolioRepository, IStockAPI
     public async Task<bool> UserOwnsPortfolio(Guid userId, Guid portfolioId, CancellationToken ct = default)
     {
         var portfolio = await portfolioRepository.getPortfolioById(portfolioId, ct);
-        if (portfolio == null) throw new KeyNotFoundException($"Portfolio not found for portfolio id {portfolioId}");
+
+        if (portfolio == null)
+        {
+            return false;
+        }
+
         return portfolio.userId == userId;
     }
 
@@ -39,6 +44,13 @@ public class PortfolioService(PortfolioRepository portfolioRepository, IStockAPI
     {
         var p = await portfolioRepository.getPortfolioByUserId(userId, ct);
         return await PortfolioDTO.mapToPortfolioDTO(p, stockApiService);
+    }
+    public async Task<Portfolio?> getPortfolioEntityByUserId(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        var p = await portfolioRepository.getPortfolioByUserId(userId, ct);
+        return p;
     }
 
     public async Task createPortfolio(Portfolio portfolio, CancellationToken ct = default)
