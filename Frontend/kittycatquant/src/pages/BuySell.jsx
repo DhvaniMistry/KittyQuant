@@ -26,51 +26,90 @@ const formatDateLabel = (dateStr, mode = "short") => {
   return `${month}/${day}/${year}`;
 };
 
-function predictTrend(data) {
-  if (!data || data.length < 30) return null;
+// RSI calculation using Wilder's smoothing method (standard 14-period RSI)
+function calculateRSI(prices, period = 14) {
+  if (!prices || prices.length < period + 1) return null;
 
-  const last30 = data.slice(-30);
-  const prices = last30.map((d) => Number(d.c)).filter((n) => Number.isFinite(n));
-
-  if (prices.length < 10) return null;
-
-  const n = prices.length;
-  const x = [...Array(n).keys()];
-  const xMean = x.reduce((a, b) => a + b, 0) / n;
-  const yMean = prices.reduce((a, b) => a + b, 0) / n;
-
-  let numerator = 0;
-  let denominator = 0;
-
-  for (let i = 0; i < n; i++) {
-    numerator += (x[i] - xMean) * (prices[i] - yMean);
-    denominator += (x[i] - xMean) ** 2;
+  // Compute daily changes
+  const changes = [];
+  for (let i = 1; i < prices.length; i++) {
+    changes.push(prices[i] - prices[i - 1]);
   }
 
-  const slope = numerator / (denominator || 1);
+  // Seed the first average gain/loss from the first `period` changes
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 0; i < period; i++) {
+    if (changes[i] > 0) avgGain += changes[i];
+    else avgLoss += Math.abs(changes[i]);
+  }
+  avgGain /= period;
+  avgLoss /= period;
 
-  const firstAvg = prices.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
-  const lastAvg = prices.slice(-5).reduce((a, b) => a + b, 0) / 5;
-  const momentum = (lastAvg - firstAvg) / firstAvg;
+  // Apply Wilder's smoothing for remaining changes
+  for (let i = period; i < changes.length; i++) {
+    const gain = changes[i] > 0 ? changes[i] : 0;
+    const loss = changes[i] < 0 ? Math.abs(changes[i]) : 0;
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+  }
 
-  const variance =
-    prices.reduce((sum, p) => sum + (p - yMean) ** 2, 0) / n;
-  const volatility = Math.sqrt(variance) / yMean;
+  if (avgLoss === 0) return 100; // All gains, maxed out
+  const rs = avgGain / avgLoss;
+  return 100 - 100 / (1 + rs);
+}
 
-  const score = slope * 0.6 + momentum * 0.4 - volatility * 0.2;
+function predictRSI(data) {
+  if (!data || data.length < 15) return null;
 
-  let direction = "neutral";
-  if (score > 0.002) direction = "increase";
-  else if (score < -0.002) direction = "decrease";
+  const prices = data
+    .map((d) => Number(d.c))
+    .filter((n) => Number.isFinite(n));
 
-  const percentChange =
-    ((prices[prices.length - 1] - prices[0]) / prices[0]) * 100;
+  if (prices.length < 15) return null;
 
-  return {
-    direction,
-    confidence: Math.min(Math.abs(score) * 100, 100).toFixed(1),
-    percentChange: percentChange.toFixed(2),
-  };
+  const rsi = calculateRSI(prices, 14);
+  if (rsi === null) return null;
+
+  const rsiRounded = parseFloat(rsi.toFixed(1));
+
+  let signal = "hold";
+  let reason = "";
+  let color = "rgba(231,238,252,.8)";
+
+  if (rsiRounded < 30) {
+    signal = "buy";
+    color = "rgba(53,208,127,.95)";
+    if (rsiRounded < 20) {
+      reason = `RSI is ${rsiRounded}, deeply oversold. The stock has likely been heavily sold off and may be due for a strong rebound.`;
+    } else {
+      reason = `RSI is ${rsiRounded}, indicating the stock is oversold. Selling pressure appears exhausted, suggesting a potential price recovery.`;
+    }
+  } else if (rsiRounded > 70) {
+    signal = "sell";
+    color = "rgba(255,107,107,.95)";
+    if (rsiRounded > 80) {
+      reason = `RSI is ${rsiRounded}, extremely overbought. The stock has rallied sharply and may be significantly overextended, raising the risk of a pullback.`;
+    } else {
+      reason = `RSI is ${rsiRounded}, indicating the stock is overbought. Buying momentum is weakening, and a price correction is increasingly likely.`;
+    }
+  } else if (rsiRounded >= 45 && rsiRounded <= 55) {
+    signal = "hold";
+    color = "rgba(231,238,252,.8)";
+    reason = `RSI is ${rsiRounded}, which is in neutral territory. There is no clear directional momentum therefore a holding or waiting for a stronger signal is advisable.`;
+  } else if (rsiRounded > 55) {
+    signal = "hold";
+    color = "rgba(231,238,252,.8)";
+    reason = `RSI is ${rsiRounded}, trending toward overbought but not yet at a sell threshold. Momentum is bullish; consider monitoring for a move above 70.`;
+  } else {
+    signal = "hold";
+    color = "rgba(231,238,252,.8)";
+    reason = `RSI is ${rsiRounded}, trending toward oversold but not yet at a buy threshold. Momentum is bearish; consider monitoring for a drop below 30.`;
+  }
+
+  const daysUsed = data.length;
+
+  return { rsi: rsiRounded, signal, reason, color, daysUsed };
 }
 
 function DetailedChart({ data, symbol, timePeriod, onTimePeriodChange }) {
@@ -308,6 +347,7 @@ export default function BuySell() {
   const [popularStocks, setPopularStocks] = useState([]);
   const [popularLoading, setPopularLoading] = useState(false);
   const [prediction, setPrediction] = useState(null);
+  const [rsiData, setRsiData] = useState([]);
 
   useEffect(() => {
     if (!searchQuery || !searchQuery.trim()) return;
@@ -320,13 +360,13 @@ export default function BuySell() {
   }, [searchQuery, selectedStock]);
 
   useEffect(() => {
-    if (chartData.length >= 30) {
-      const result = predictTrend(chartData);
+    if (rsiData.length >= 15) {
+      const result = predictRSI(rsiData);
       setPrediction(result);
     } else {
       setPrediction(null);
     }
-  }, [chartData]);
+  }, [rsiData]);
 
   useEffect(() => {
     async function fetchPopularStocks() {
@@ -362,6 +402,7 @@ export default function BuySell() {
     try {
       await fetchSnapshotAndSetStockData(symbol);
       await fetchChartData(symbol, "1month");
+      await fetchRsiData(symbol);
     } catch (error) {
       console.error("Error fetching stock data:", error);
     } finally {
@@ -380,6 +421,27 @@ export default function BuySell() {
       ? 2000
       : 30;
   }
+
+  async function fetchRsiData(symbol) {
+    try {
+      if (!symbol) return setRsiData([]);
+      // Fetch up to 1 year (365 trading days) for RSI calculation
+      const url = `${API_BASE}/api/market/bars?symbol=${encodeURIComponent(symbol)}&tf=1d&limit=365`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        console.error("Failed to fetch RSI data", res.status);
+        return setRsiData([]);
+      }
+      const body = await res.json();
+      const bars = Array.isArray(body?.data) ? body.data : [];
+      const sorted = [...bars].sort((a, b) => new Date(a.t) - new Date(b.t));
+      setRsiData(sorted);
+    } catch (err) {
+      console.error("Error fetching RSI data:", err);
+      setRsiData([]);
+    }
+  }
+
 
   async function fetchSnapshotAndSetStockData(symbol) {
     try {
@@ -563,6 +625,7 @@ export default function BuySell() {
                 setSelectedStock(null);
                 setStockData(null);
                 setChartData([]);
+                setRsiData([]);
                 setPrediction(null);
                 setSearchQuery("");
               }}
@@ -721,55 +784,142 @@ export default function BuySell() {
                         color: "rgba(231,238,252,.6)",
                         textTransform: "uppercase",
                         letterSpacing: ".05em",
-                        marginBottom: 8,
+                        marginBottom: 12,
                         fontWeight: 600,
                       }}
                     >
                       Predictive Market Insight
                     </div>
 
+                    {/* RSI gauge row */}
                     <div
                       style={{
-                        fontSize: 16,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 18,
+                        marginBottom: 14,
+                      }}
+                    >
+                      {/* RSI value badge */}
+                      <div
+                        style={{
+                          minWidth: 72,
+                          height: 72,
+                          borderRadius: "50%",
+                          border: `3px solid ${prediction.color}`,
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          background: "rgba(0,0,0,.20)",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 22,
+                            fontWeight: 800,
+                            color: prediction.color,
+                            lineHeight: 1,
+                          }}
+                        >
+                          {prediction.rsi}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: "rgba(231,238,252,.5)",
+                            fontWeight: 600,
+                            letterSpacing: ".04em",
+                            marginTop: 2,
+                          }}
+                        >
+                          RSI
+                        </span>
+                      </div>
+
+                      {/* RSI bar scale */}
+                      <div style={{ flex: 1 }}>
+                        <div
+                          style={{
+                            position: "relative",
+                            height: 10,
+                            borderRadius: 6,
+                            background:
+                              "linear-gradient(to right, rgba(53,208,127,.7) 0%, rgba(53,208,127,.7) 30%, rgba(231,238,252,.25) 30%, rgba(231,238,252,.25) 70%, rgba(255,107,107,.7) 70%, rgba(255,107,107,.7) 100%)",
+                            marginBottom: 6,
+                          }}
+                        >
+                          {/* Marker */}
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: "50%",
+                              left: `${Math.min(Math.max(prediction.rsi, 2), 98)}%`,
+                              transform: "translate(-50%, -50%)",
+                              width: 14,
+                              height: 14,
+                              borderRadius: "50%",
+                              background: prediction.color,
+                              border: "2px solid rgba(255,255,255,.85)",
+                              boxShadow: `0 0 6px ${prediction.color}`,
+                            }}
+                          />
+                        </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            fontSize: 10,
+                            color: "rgba(231,238,252,.4)",
+                            fontWeight: 600,
+                          }}
+                        >
+                          <span>0 — Oversold</span>
+                          <span>50</span>
+                          <span>Overbought — 100</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Signal + reason */}
+                    <div
+                      style={{
+                        fontSize: 15,
                         lineHeight: 1.6,
                         color: "rgba(231,238,252,.9)",
                       }}
                     >
-                      Based on the past <strong>30 days</strong> of price history, stock prices
-                      for <strong> {selectedStock}</strong> are expected to{" "}
+                      Signal:{" "}
                       <strong
                         style={{
-                          color:
-                            prediction.direction === "increase"
-                              ? "rgba(53,208,127,.95)"
-                              : prediction.direction === "decrease"
-                              ? "rgba(255,107,107,.95)"
-                              : "rgba(231,238,252,.8)",
+                          color: prediction.color,
+                          textTransform: "uppercase",
+                          letterSpacing: ".04em",
                         }}
                       >
-                        {prediction.direction}
-                      </strong>{" "}
-                      by approximately <strong>{prediction.percentChange}%</strong>.
+                        {prediction.signal}
+                      </strong>
                       <br />
-                      Based on this, a{" "}
-                      <strong>
-                        {prediction.direction === "increase"
-                          ? "buy"
-                          : prediction.direction === "decrease"
-                          ? "sell"
-                          : "hold"}
-                      </strong>{" "}
-                      strategy may be appropriate.
+                      <span
+                        style={{
+                          fontSize: 13,
+                          color: "rgba(231,238,252,.65)",
+                          lineHeight: 1.7,
+                        }}
+                      >
+                        {prediction.reason}
+                      </span>
                     </div>
 
                     <div
                       style={{
                         marginTop: 10,
-                        fontSize: 12,
-                        color: "rgba(231,238,252,.5)",
+                        fontSize: 11,
+                        color: "rgba(231,238,252,.4)",
                       }}
                     >
-                      Confidence: {prediction.confidence}%
+                      Based on {prediction.daysUsed} days of price history · 14-period RSI (Wilder's smoothing)
                     </div>
                   </div>
                 )}
