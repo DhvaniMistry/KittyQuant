@@ -24,7 +24,7 @@ public sealed class ExecuteTradeTool : ILlmTool
     public string Name => "execute_trade";
 
     public string Description =>
-        "Executes a buy or sell trade using the current user's default portfolio. This tool modifies the portfolio. Only use this tool after the user explicitly confirms the exact action, quantity, and ticker using the required confirmation phrase from estimate_trade, such as 'confirm buy 5 AAPL' or 'confirm sell 2 HD'. Never use this tool for estimates or previews.";
+        "Executes a buy or sell trade using the current user's default portfolio. This tool modifies the portfolio. Only use this tool after the user explicitly confirms the exact action, quantity, and ticker using the required confirmation phrase from estimate_trade, such as 'confirm buy 5 AAPL' or 'confirm sell 2 HD'. Never use this tool for estimates or previews. If success is false, clearly tell the user the trade failed and do not say it executed.";
 
     public object JsonSchema => new
     {
@@ -64,48 +64,92 @@ public sealed class ExecuteTradeTool : ILlmTool
     {
         if (!arguments.TryGetProperty("action", out var actionElement))
         {
-            return new { error = "action is required" };
+            return new
+            {
+                success = false,
+                message = "Trade failed: action is required."
+            };
         }
 
         var actionText = actionElement.GetString()?.Trim().ToUpperInvariant();
 
         if (!Enum.TryParse<TradeType>(actionText, ignoreCase: true, out var action))
         {
-            return new { error = "action must be BUY or SELL" };
+            return new
+            {
+                success = false,
+                message = "Trade failed: action must be BUY or SELL."
+            };
         }
 
         if (!arguments.TryGetProperty("ticker", out var tickerElement))
         {
-            return new { error = "ticker is required" };
+            return new
+            {
+                success = false,
+                message = "Trade failed: ticker is required."
+            };
         }
 
         var ticker = tickerElement.GetString()?.Trim().ToUpperInvariant();
 
         if (string.IsNullOrWhiteSpace(ticker))
         {
-            return new { error = "ticker is required" };
+            return new
+            {
+                success = false,
+                message = "Trade failed: ticker is required."
+            };
         }
 
         if (!arguments.TryGetProperty("quantity", out var quantityElement) ||
             !quantityElement.TryGetDecimal(out var quantity))
         {
-            return new { error = "quantity is required and must be a number" };
+            return new
+            {
+                success = false,
+                message = "Trade failed: quantity is required and must be a number.",
+                attemptedTrade = new
+                {
+                    action = action.ToString(),
+                    ticker
+                }
+            };
         }
 
         if (quantity <= 0)
         {
-            return new { error = "quantity must be greater than zero" };
+            return new
+            {
+                success = false,
+                message = "Trade failed: quantity must be greater than zero.",
+                attemptedTrade = new
+                {
+                    action = action.ToString(),
+                    ticker,
+                    quantity
+                }
+            };
         }
+
+        var requiredConfirmation = TradeConfirmationHelper.BuildRequiredConfirmation(
+            action,
+            quantity,
+            ticker);
 
         if (!arguments.TryGetProperty("confirmationText", out var confirmationTextElement))
         {
             return new
             {
-                error = "confirmationText is required",
-                requiredConfirmation = TradeConfirmationHelper.BuildRequiredConfirmation(
-                    action,
-                    quantity,
-                    ticker)
+                success = false,
+                message = "Trade failed: explicit confirmation is required.",
+                requiredConfirmation,
+                attemptedTrade = new
+                {
+                    action = action.ToString(),
+                    ticker,
+                    quantity
+                }
             };
         }
 
@@ -119,13 +163,20 @@ public sealed class ExecuteTradeTool : ILlmTool
         {
             return new
             {
-                error = "Trade execution requires explicit confirmation.",
-                requiredConfirmation = TradeConfirmationHelper.BuildRequiredConfirmation(
-                    action,
-                    quantity,
-                    ticker)
+                success = false,
+                message = "Trade failed: confirmation text did not match the required confirmation phrase.",
+                requiredConfirmation,
+                providedConfirmation = confirmationText,
+                attemptedTrade = new
+                {
+                    action = action.ToString(),
+                    ticker,
+                    quantity
+                }
             };
         }
+
+        Console.WriteLine($"[EXECUTE_TRADE] Attempting {action} {quantity:g} {ticker} for user {userId}");
 
         try
         {
@@ -135,9 +186,18 @@ public sealed class ExecuteTradeTool : ILlmTool
 
             if (portfolio == null)
             {
+                Console.WriteLine($"[EXECUTE_TRADE] FAILED {action} {quantity:g} {ticker}: no portfolio found for user {userId}");
+
                 return new
                 {
-                    error = "No portfolio found for the current user."
+                    success = false,
+                    message = "Trade failed: no portfolio found for the current user.",
+                    attemptedTrade = new
+                    {
+                        action = action.ToString(),
+                        ticker,
+                        quantity
+                    }
                 };
             }
 
@@ -145,28 +205,60 @@ public sealed class ExecuteTradeTool : ILlmTool
                 portfolio.portfolioId,
                 ticker,
                 quantity,
-                 action);
+                action);
 
             var result = await _tradeService.handleTrade(
                 portfolio.portfolioId,
                 tradeRequest);
 
-            return result;
+            Console.WriteLine($"[EXECUTE_TRADE] SUCCESS {action} {quantity:g} {ticker} for portfolio {portfolio.portfolioId}");
+
+            return new
+            {
+                success = true,
+                message = $"Trade executed successfully: {action} {quantity:g} {ticker}.",
+                executedTrade = new
+                {
+                    portfolioId = portfolio.portfolioId,
+                    action = action.ToString(),
+                    ticker,
+                    quantity
+                },
+                portfolio = result
+            };
         }
         catch (ApiException ex)
         {
+            Console.WriteLine($"[EXECUTE_TRADE] FAILED {action} {quantity:g} {ticker}: {ex.Message}");
+
             return new
             {
-                error = ex.Message,
-                statusCode = ex.StatusCode
+                success = false,
+                message = $"Trade failed: {ex.Message}",
+                statusCode = ex.StatusCode,
+                attemptedTrade = new
+                {
+                    action = action.ToString(),
+                    ticker,
+                    quantity
+                }
             };
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"[EXECUTE_TRADE] FAILED {action} {quantity:g} {ticker}: {ex}");
+
             return new
             {
-                error = "Failed to execute trade.",
-                detail = ex.Message
+                success = false,
+                message = "Trade failed.",
+                detail = ex.Message,
+                attemptedTrade = new
+                {
+                    action = action.ToString(),
+                    ticker,
+                    quantity
+                }
             };
         }
     }

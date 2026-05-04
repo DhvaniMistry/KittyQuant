@@ -54,36 +54,42 @@ namespace StockTraderBackend.Assets.PriceBar
         }
 
         public async Task<Dictionary<string, decimal>> GetLatestClosesByTickersAsync(
-            IEnumerable<string> tickers,
-            string timeframe,
-            CancellationToken ct = default)
+             IEnumerable<string> tickers,
+             string timeframe,
+             CancellationToken ct = default)
         {
             var normalized = tickers
+                .Where(t => !string.IsNullOrWhiteSpace(t))
                 .Select(t => t.Trim().ToUpperInvariant())
                 .Distinct()
                 .ToList();
 
-            var latest = await _db.PriceBars
-                .Where(pb => pb.Timeframe == timeframe &&
-                             normalized.Contains(pb.Symbol.Ticker))
-                .GroupBy(pb => pb.Symbol.Ticker)
-                .Select(g => new
+            if (normalized.Count == 0)
+            {
+                return new Dictionary<string, decimal>();
+            }
+
+            var rows = await _db.PriceBars
+                .AsNoTracking()
+                .Where(pb =>
+                    pb.Timeframe == timeframe &&
+                    normalized.Contains(pb.Symbol.Ticker))
+                .Select(pb => new
                 {
-                    Ticker = g.Key,
-                    LatestTs = g.Max(x => x.Ts)
+                    Ticker = pb.Symbol.Ticker,
+                    pb.Ts,
+                    pb.Close
                 })
                 .ToListAsync(ct);
 
-            var result = await (
-                from pb in _db.PriceBars
-                join l in latest
-                  on new { pb.Symbol.Ticker, pb.Ts }
-                  equals new { l.Ticker, Ts = l.LatestTs }
-                where pb.Timeframe == timeframe
-                select new { pb.Symbol.Ticker, pb.Close }
-            ).ToListAsync(ct);
-
-            return result.ToDictionary(x => x.Ticker, x => x.Close);
+            return rows
+                .GroupBy(r => r.Ticker)
+                .Select(g => g
+                    .OrderByDescending(r => r.Ts)
+                    .First())
+                .ToDictionary(
+                    x => x.Ticker,
+                    x => x.Close);
         }
         public async Task UpsertBarsAsync(IEnumerable<Models.PriceBar> bars, CancellationToken ct = default)
         {
